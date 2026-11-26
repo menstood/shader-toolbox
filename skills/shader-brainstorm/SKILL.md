@@ -1,85 +1,67 @@
 ---
 name: shader-brainstorm
-description: Design a Unity Shader Graph from a conversation, with no HLSL/GLSL needed. Asks about the look, where it's used, motion and controls, proposes approaches, then explains the chosen design step by step with a Mermaid diagram of the exact Shader Graph nodes and ports for the project's Shader Graph version, for learning. Then asks whether to build it with shadergraph-build and iterates on preview renders. Use when the user describes an effect they want ("I want a water / dissolve / hologram / toon shader...") rather than giving existing shader code.
+description: Stage 1 of the Shader Toolbox pipeline (brainstorm → teardown → build). Turn an effect the user describes into a clear effect brief, with no HLSL/GLSL needed. Asks about the look, where it's used, motion, surface and controls, proposes 2–3 approaches with trade-offs, writes a plain-language brief the user can learn from, then asks to hand it to shader-teardown for the node design. Use when the user describes an effect they want ("I want a water / dissolve / hologram / toon shader...") rather than giving existing shader code.
 ---
 
-# Shader Brainstorm: idea → Shader Graph design
+# Shader Brainstorm: idea → effect brief
 
-Turns a described effect into a Shader Graph design the user can learn from, then optionally builds and refines it. There's no source code: **the Mermaid design is the source of truth.** It uses the same diagram conventions as **shader-teardown**, so **shadergraph-build** can build it.
+Stage 1 of the pipeline: **shader-brainstorm → shader-teardown → shadergraph-build**.
 
-Read [../shader-teardown/SKILL.md](../shader-teardown/SKILL.md) §1 (pin the version), §3 (verify nodes) and §4 (Mermaid conventions). This skill follows them exactly.
+This skill decides **what** the shader should do and look like. It doesn't draw nodes: turning the brief into a verified Shader Graph design is **shader-teardown**'s job (§2b there), and building it is **shadergraph-build**'s job.
 
-## 1. Pin the Shader Graph version
+## 1. Context
 
-Same as shader-teardown §1: `Packages/packages-lock.json` first, and ask the user if there's no project. Every node and port you propose must exist in that version.
+- Find the project's Shader Graph version and render pipeline (shader-teardown §1: `Packages/packages-lock.json`). It decides what's possible (e.g. some nodes exist only in newer versions). No project: ask.
+- Know the builder's limits (§5), so you can tell the user early which ideas build automatically.
 
 ## 2. Understand the effect (conversation)
 
-Ask in **short rounds**, 2–4 questions at a time, each with a sensible default the user can accept by saying "default". Don't ask what the user already told you. Cover:
+Ask in **short rounds**, 2–4 questions at a time, each with a sensible default the user can accept by saying "default". Don't ask what the user already told you.
 
-| Topic | Why it matters for the graph |
+| Topic | Why it matters |
 |---|---|
-| **Look:** reference images or links, style (toon / painterly / realistic), key colors | node choice, color properties |
-| **Where it's used:** plane, character, prop, UI, VFX particle; rough world size; does the mesh have usable UVs? | UV vs world-space/triplanar coordinates, tiling scale |
-| **Motion:** static, scrolling, pulsing, reacting to something (time, distance, script value) | Time node, flow vectors, script-set hidden properties |
-| **Surface:** opaque, cutout, transparent; lit or unlit; should it receive shadows? | Graph target, Material, Graph Settings |
-| **Controls:** what an artist should tweak in the material | Blackboard properties, defaults, slider ranges |
-| **Constraints:** render pipeline, platform (mobile?), performance budget | node count, texture samples, noise cost |
+| **Look:** reference images or links, style (toon / painterly / realistic), key colors | pattern and color choices |
+| **Where it's used:** plane, character, prop, UI, VFX particle; rough world size; does the mesh have usable UVs? | UV vs world-space coordinates, tiling scale |
+| **Motion:** static, scrolling, pulsing, reacting to something (time, distance, script value) | animation approach, script-set properties |
+| **Surface:** opaque, cutout, transparent; lit or unlit | graph target and settings |
+| **Controls:** what an artist should tweak in the material | exposed properties |
+| **Constraints:** platform (mobile?), performance budget | how many layers and texture samples |
 
 If the user is unsure, show 2–3 concrete options ("toon water with hard foam bands" vs "soft gradient water") instead of open questions.
 
 ## 3. Propose approaches
 
-Offer **2–3 approaches** in a small table: idea, how it looks, cost (nodes and texture samples), what the artist controls, and **whether shadergraph-build can build it today** (see §7 limits). Recommend one. Let the user pick or mix.
+Offer **2–3 approaches** in a small table: the idea, how it looks, rough cost (layers and texture samples), what the artist controls, and **whether shadergraph-build can build it today** (§5). Recommend one, and explain the core trick of each in one or two sentences, since this is where the user learns the most. Let the user pick or mix.
 
-## 4. Design brief (show it to the user, required)
+## 4. Effect brief (show it to the user, required)
 
-This is the learning document. Put it **in the reply**, in the same structure as shader-teardown §5, but explain *why each node produces the look*, since there's no HLSL to map from:
+Show the brief **in the reply**, then save it as `<Name>.brief.md` (in a folder the user agreed to, or the working directory). Structure:
 
-1. **Header:** Shader Graph version and source, docs base URL, target, material type, non-default Graph Settings.
-2. **How it works:** numbered steps (coordinates → pattern → color → lighting/rim → details → output). For each step:
-   - the visual idea ("two noise layers scrolling in opposite directions never line up, so the pattern never visibly repeats");
-   - the nodes that build it, and why those nodes;
-   - which properties control it and what changing them does.
-3. **Mermaid diagram:** shader-teardown §4 conventions. Every node verified per shader-teardown §3 (pinned docs page plus port names; check the live catalog `Temp/sg_catalog.json` too when it exists). Property hints for building without a `.shader`:
-   - default: `= 0.5` or `= (0.1,0.5,0.6,1)`
-   - slider: `range(0,1)` (Float only)
-   - `hidden` / `normal` as in shader-teardown
+1. **Summary:** one or two sentences on the effect, plus the chosen approach and why.
+2. **Context:** Shader Graph version and pipeline; where it's used; surface (opaque / cutout / transparent, lit / unlit, render face).
+3. **Layers, in order:** numbered stages (coordinates → pattern → color → lighting/rim → details → output). For each:
+   - what it does visually and **why that creates the look** ("two noise layers scrolling in opposite directions never line up, so the surface never visibly repeats");
+   - the technique, in words, not node names (e.g. "scrolling gradient noise", "fresnel rim", "threshold on the noise for foam");
+   - which properties control it.
+4. **Motion:** what moves, its direction and speed, and which properties control it.
+5. **Properties table:** reference (`_Name`) | type (Float / Color / Vector2-4 / Texture2D) | default | range (Floats) | display name | what it does.
+6. **Builder fit:** which layers shadergraph-build can build, and which need hand wiring or a simplified version (§5).
+7. **Open choices:** anything the teardown may decide (e.g. "noise type: gradient or simple").
 
-   Example: `prop_scale[/"_WaveScale : Float = 12 range(1,50)"/]`.
-4. **Node table:** ID | node | used for | settings | doc URL (verified).
-5. **Notes:** design choices and alternatives, performance, things the user could add later, parts the builder can't do yet.
+Then **ask**: "Turn this into a Shader Graph design with shader-teardown?" On yes, run **shader-teardown** with the brief as input (its §2b). If the user wants changes, update the brief and show it again.
 
-Offer to render the diagram, since a terminal shows Mermaid as text.
+## 5. Builder limits (state them when proposing)
 
-Also write it to `<Name>.design.md` (in the project folder the user agreed to, or the working directory). Also write `<Name>.names.json`, `{ "_Ref": "Display Name" }`, so the built graph gets readable property names.
+shadergraph-build currently builds: URP **Unlit**, **Opaque**, fragment stage only, one graph, no Keywords or Sub Graphs, and Custom Functions in File mode. Effects needing vertex displacement, transparency, scene depth or color, Lit lighting, or keywords can still be brainstormed and torn down. Those parts get exact hand-wiring steps, or a simplified version that fits. Ask the user which they prefer.
 
-**Iterate on paper first.** Changing the design is cheap now. If the user wants changes, update the brief and show the changed steps and diagram again.
+## 6. Refining after a build
 
-## 5. Ask before building
-
-Same as shader-teardown §6: stop and ask whether to build it with **shadergraph-build**. Say what that needs (running Editor with `com.unity.pipeline`, official Unity CLI, Python 3), what it writes into the project, and which parts are outside the current builder limits.
-
-## 6. Build and refine (on yes)
-
-Follow shadergraph-build steps 1–4. The differences from a teardown build:
-
-- Convert **without `--shader`**: `mermaid2sg.py --md <Name>.design.md --catalog ... --samples ... --names <Name>.names.json --out <Name>.shadergraph`. Defaults and sliders come from the property hints.
-- **There's no pixel comparison.** Use `PreviewShader.cs` instead (shadergraph-build §5b). Pick **2–3 presets** that show the design's range (e.g. Default / Calm / Stormy), set in `Temp/sgbuild_preview.txt`.
-- Show the preview sheet to the user and read its statistics:
-  - `nan` > 0: a real bug (division by zero, `pow` of a negative number, `normalize(0)`); fix it.
-  - `blown>1`: values above 1 (HDR). Fine for emissive glow under bloom. Otherwise it usually means something was added where a Lerp was meant.
-  - `black` across the whole object: usually a missing connection or a zero multiplier.
-- **Refine loop:** the user describes what to change ("foam too big", "edges too bright"). Update the Mermaid (a property default, a node, or the wiring), show **only the changed steps and diagram part**, re-convert, re-run GraphCheck and the preview, and show the new sheet. Repeat until the user is happy.
-- When done, offer to create a material (shadergraph-build §6) and report per shadergraph-build §7.
-
-## 7. Builder limits (state them when proposing)
-
-shadergraph-build currently builds: URP **Unlit**, **Opaque**, fragment stage only, one graph, no Keywords or Sub Graphs, and Custom Functions in File mode. Designs needing vertex displacement, transparency, depth/scene color, Lit, or keywords can still be **designed and explained** here. Mark those parts "build by hand in Shader Graph" and give exact wiring steps, or simplify the design to fit, after asking the user which they prefer.
+When shadergraph-build shows a preview and the user wants changes:
+- a **look or intent change** ("make it stormier", "add sparkles") → update the brief here, then re-run teardown and build;
+- a **tuning change** ("foam a bit smaller") → teardown can just change a property default. There's no need to come back here.
 
 ## Rules
 
-- No invented nodes, ports or settings: every one is verified for the pinned version.
-- The user always sees the explanation and the diagram before anything is built.
-- Prefer the simplest node chain that achieves the look. Explain any trick you use.
-- Never write into a Unity project without the user's okay (step 5).
+- No node names or Mermaid in the brief. That's teardown's job, so each stage has one owner.
+- The user sees the brief and approves it before teardown starts.
+- Never write into a Unity project without the user's okay.

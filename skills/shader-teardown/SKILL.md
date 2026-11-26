@@ -1,11 +1,17 @@
 ---
 name: shader-teardown
-description: Break down HLSL / ShaderLab shader code into a step-by-step explanation and a Mermaid diagram of the equivalent Unity Shader Graph — Blackboard properties, nodes, port-to-port wiring, and Master Stack outputs — verified against the Shader Graph docs for the project's exact Shader Graph version, shown to the user for learning, then asks whether to build it with shadergraph-build. Use when asked to tear down, visualize, port, or rebuild a hand-written shader (.shader, .hlsl, .cginc, Custom Function code) as a Shader Graph.
+description: Break down HLSL / ShaderLab shader code, or a shader-brainstorm effect brief, into a step-by-step explanation and a Mermaid diagram of the equivalent Unity Shader Graph — Blackboard properties, nodes, port-to-port wiring, and Master Stack outputs — verified against the Shader Graph docs for the project's exact Shader Graph version, shown to the user for learning, then asks whether to build it with shadergraph-build. Use when asked to tear down, visualize, port, or rebuild a hand-written shader (.shader, .hlsl, .cginc, Custom Function code) as a Shader Graph, or as the second stage after shader-brainstorm (brief → node design).
 ---
 
-# Shader Teardown — HLSL → Shader Graph diagram
+# Shader Teardown — code or brief → Shader Graph design
 
-Turn hand-written shader code into a Mermaid diagram that shows how the same shader should be built in Shader Graph. Every node in the diagram must exist, with those exact port names, in the **Shader Graph version the project uses**. Use the docs for that version only.
+Stage 2 of the Shader Toolbox pipeline: **shader-brainstorm → shader-teardown → shadergraph-build**.
+
+Turns either input into an explained Mermaid diagram that shows how to build it in Shader Graph:
+- **hand-written shader code** (§2a), or
+- an **effect brief** from shader-brainstorm (§2b).
+
+ Every node in the diagram must exist, with those exact port names, in the **Shader Graph version the project uses**. Use the docs for that version only.
 
 ## 1. Pin the Shader Graph version (always first)
 
@@ -30,7 +36,7 @@ https://docs.unity3d.com/Packages/com.unity.shadergraph@<major.minor>/manual/
 
 The category set differs between versions. For example, 14.0 has no UI or Custom Render Texture categories, and its Master Stack blocks are listed per pipeline (`Built-In-Blocks.html`, Universal, High Definition). Don't assume the node list from one version holds for another.
 
-## 2. Read the shader
+## 2a. Input: shader code
 
 Read the whole file, plus any `#include`d project files that hold the logic. Skip Unity's own core includes. Extract:
 
@@ -48,6 +54,23 @@ Read the whole file, plus any `#include`d project files that hold the logic. Ski
 Also grep the project's C# for the shader's uniforms (`SetVector`, `SetGlobalVector`, `SetFloat`, MaterialPropertyBlock). Uniforms that scripts set but `Properties` doesn't declare become **un-exposed** Blackboard properties with the same reference name. Uniforms that nothing sets are likely bugs, and go in Notes. Properties that are declared but never read can be dropped.
 
 Trace data flow **backwards from each output**. Every output block is the root of a sub-tree. Shared intermediate values become a single node with multiple outgoing edges.
+
+## 2b. Input: effect brief (from shader-brainstorm)
+
+Read `<Name>.brief.md`. There's no code, so the brief is the spec:
+
+| From the brief | Becomes in Shader Graph |
+|---|---|
+| Surface (opaque / cutout / transparent, lit / unlit, render face) | **Graph target**, **Material**, **Graph Settings** |
+| Properties table (reference, type, default, range, purpose) | **Blackboard** properties with hints `= default`, `range(min,max)` |
+| Layers / stages of the effect, in order | node chains, one sub-tree per stage, built **forwards** from the inputs (coordinates → pattern → color → lighting/rim → details → output) |
+| Motion | **Time** node and flow/offset math |
+| Where it's used (mesh, UVs, world size) | **UV** vs **Position**/world-space coordinates, tiling scale |
+| Builder fit notes | which stages to simplify or mark "wire by hand" |
+
+Pick the simplest node chain that produces each stage's described look. If a stage is ambiguous ("swirly pattern"), choose one concrete technique, and say in Notes which one you chose and the alternative. Don't go back to brainstorming unless the brief contradicts itself. If it does, ask one focused question.
+
+In "How it works" (§5) explain **why each node produces the described look**, since there are no HLSL lines to point at. Quote the brief's words for each stage.
 
 ## 3. Map each operation to a node, then verify it
 
@@ -69,7 +92,7 @@ Conventions, so diagrams look the same every time:
 - `flowchart LR`. Data flows left → right into the Master Stack.
 - `subgraph` blocks: `Blackboard`, `Vertex` (only if vertex logic exists), `Fragment`, `MasterStack`.
 - Node IDs: short and unique (`lerp1`, `tex_albedo`). Labels in quotes, with the **exact node name** on the first line and the key settings below: `tex_albedo["Sample Texture 2D<br/>Type: Default"]`.
-- Properties: `prop_baseColor[/"_BaseColor : Color"/]` (parallelogram = Blackboard property). Add hints after the type when the shader's `Properties` block doesn't cover them: `= (0,0,1)` for a default, `hidden` for a property set from script (exposed but `[HideInInspector]`, so the material can still store its value), `normal` for a texture whose default is the flat normal map (`bump`). Example: `[/"_ZmdFF : Vector3 = (0,0,1) hidden"/]`.
+- Properties: `prop_baseColor[/"_BaseColor : Color"/]` (parallelogram = Blackboard property). Add hints after the type when the shader's `Properties` block doesn't cover them, and **always for a brief** (there's no `Properties` block): `= (0,0,1)` or `= 0.5` for a default, `range(0,1)` for a Float slider, `hidden` for a property set from script (exposed but `[HideInInspector]`, so the material can still store its value), `normal` for a texture whose default is the flat normal map (`bump`). Example: `[/"_ZmdFF : Vector3 = (0,0,1) hidden"/]`.
 - Master Stack blocks: `out_baseColor(["Base Color"])` (stadium shape).
 - Edges carry **port names from the docs**: `tex_albedo -->|"RGBA → A"| mul1`. Use `-->|"Out → B"|` style for every edge, so whoever builds the graph knows exactly which pin to connect.
 - Custom Function nodes: `cf_name{{"Custom Function: Name"}}` (hexagon).
@@ -119,7 +142,7 @@ Show, in this order:
 1. **Header:** Shader Graph version and where it came from (e.g. `17.3.0 from packages-lock.json`), the docs base URL, the target, the material type, and the Graph Settings that differ from defaults.
 2. **How it works:** a numbered, plain-language walkthrough of the effect, one step per stage (e.g. motion → pattern → base color → rim/fresnel → highlights → output). For each step say:
    - what it computes and **why it looks the way it does** (e.g. "Fresnel is ~0 facing the camera and ~1 at grazing angles, so edges pick up the horizon color");
-   - which **HLSL lines** it comes from and which **nodes** replace them;
+   - which **HLSL lines** it comes from (or, from a brief, which brief stage it implements, quoted) and which **nodes** build it;
    - the properties that control it and what changing them does visually.
 
    Write for someone learning Shader Graph: explain the idea, not only the wiring. Name non-obvious tricks (counter-scrolling layers, smoothstep bands, SDF lookups, ramp textures).
@@ -129,7 +152,7 @@ Show, in this order:
 
 Mention that a terminal shows Mermaid as text, and offer to render it (an HTML page or any Mermaid viewer).
 
-Also write the teardown (header through Notes, same content) to `<ShaderName>.teardown.md` next to the shader, or to a path the user names. Ask first if that would write into a project the user hasn't okayed writing to. `shadergraph-build` reads this file.
+Also write the teardown (header through Notes, same content) to `<ShaderName>.teardown.md` next to the shader or brief, or to a path the user names. When the input was a brief, also write `<Name>.names.json` (`{ "_Ref": "Display Name" }` from the brief's properties), so the built graph gets readable names without a `.shader`. Ask first if that would write into a project the user hasn't okayed writing to. `shadergraph-build` reads this file.
 
 ## 6. Ask before building
 
@@ -137,7 +160,7 @@ After showing the teardown, **stop and ask the user** whether to build it into a
 
 - it needs a running Unity Editor with `com.unity.pipeline`, the official Unity CLI, and Python 3;
 - it writes into the project: one folder with the `.shadergraph`, plus a `.hlsl` file if there are Custom Functions;
-- it verifies the graph: compile messages, edges that survived loading, and a pixel comparison with the original shader when the original is in the project;
+- it verifies the graph: compile messages and edges that survived loading. From code, it also runs a pixel comparison with the original shader when the original is in the project. From a brief, it renders a preview sheet with property presets instead, and you can refine the graph in a loop;
 - current limits (URP Unlit, Opaque, fragment stage only, no Keywords or Sub Graphs). If the teardown uses anything outside these limits, say which parts would be left out.
 
 If the user says no, or only wanted to understand the shader, stop there. The teardown is complete on its own.
@@ -147,4 +170,4 @@ If the user says no, or only wanted to understand the shader, stop there. The te
 - **Version-matched docs only.** If the version is unknown, ask. If a docs page for that version can't be fetched, say so instead of falling back to another version's docs.
 - Boilerplate is not graph logic: space transforms the target does for you (`TransformObjectToHClip`), lighting loops a Lit target provides, fog and shadow-caster passes. Mention them in Notes; don't draw them.
 - Prefer the most direct node: `One Minus` over `Subtract(1, x)`, `Saturate` over `Clamp(0,1)`, `Fresnel Effect` when the code is a recognizable fresnel.
-- Analysis only: this skill explains and diagrams. It writes nothing except the `.teardown.md` file. It never creates `.shadergraph` assets. That's **shadergraph-build**, and only after the user says yes in step 6.
+- Analysis only: this skill explains and diagrams. It writes nothing except the `.teardown.md` file (and `.names.json` for a brief). It never creates `.shadergraph` assets. That's **shadergraph-build**, and only after the user says yes in step 6.

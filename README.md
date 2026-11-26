@@ -6,33 +6,42 @@ Generic Unity Editor access (connecting, running commands, console, screenshots)
 
 ## Pipeline
 
+**brainstorm → teardown → build.** Each stage has one job, shows you its result, and asks before the next one starts.
+
 ```mermaid
 flowchart LR
-  idea(["Idea in conversation"]) --> brainstorm["shader-brainstorm<br/>questions → approaches"]
-  code(["Existing HLSL / ShaderLab"]) --> teardown["shader-teardown<br/>read code → map to nodes"]
-  brainstorm --> doc["Explained design:<br/>how it works + Mermaid + node table<br/>(shown to you)"]
-  teardown --> doc
-  doc --> ask{"Build it?"}
-  ask -->|no| done(["Done: you have the explanation"])
-  ask -->|yes| build["shadergraph-build<br/>convert → import → GraphCheck"]
+  idea(["Idea in conversation"]) --> brainstorm["1 · shader-brainstorm<br/>questions → approaches → effect brief"]
+  brainstorm --> ask1{"Turn into<br/>node design?"}
+  ask1 -->|yes| teardown
+  code(["Existing HLSL / ShaderLab"]) --> teardown["2 · shader-teardown<br/>brief or code → explained<br/>Mermaid design (verified nodes)"]
+  teardown --> ask2{"Build it?"}
+  ask2 -->|no| done(["Done: you have the explanation"])
+  ask2 -->|yes| build["3 · shadergraph-build<br/>convert → import → GraphCheck"]
   build --> verify{"Original shader?"}
-  verify -->|yes| compare["CompareShaders: pixel diff vs original"]
-  verify -->|no| preview["PreviewShader: preset sheet"]
+  verify -->|yes| compare["CompareShaders:<br/>pixel diff vs original"]
+  verify -->|no, from brief| preview["PreviewShader:<br/>preset sheet"]
   compare --> report(["Report + .shadergraph + material"])
-  preview --> refine{"Change something?"}
-  refine -->|yes| doc
-  refine -->|no| report
+  preview --> refine{"Change?"}
+  refine -->|tuning| teardown
+  refine -->|look / intent| brainstorm
+  refine -->|happy| report
 ```
 
-There are two ways in and one way out. Both entry skills **always show you the explained design first and ask before building**. Nothing is written into a Unity project until you say yes.
+| Stage | Decides | You get | Then asks |
+|---|---|---|---|
+| 1. brainstorm | **what** the effect is | an effect brief: layers, motion, properties, approach and why | "Turn into a node design?" |
+| 2. teardown | **how** to build it in nodes | how-it-works steps, Mermaid, node table, notes (nodes verified for your Shader Graph version) | "Build it?" |
+| 3. build | the real asset | `.shadergraph`, checks, pixel compare or preview sheet, report | refine or done |
+
+If you already have shader code, start at stage 2. Nothing is written into a Unity project until you say yes to building.
 
 ## Skills
 
 | Skill | Stage | Needs a running Editor? |
 |---|---|---|
-| [`shader-brainstorm`](skills/shader-brainstorm/SKILL.md) | **Entry A, from an idea.** Conversation → approaches → explained Mermaid design → asks to build → preview and refine loop. No HLSL needed | Only for building |
-| [`shader-teardown`](skills/shader-teardown/SKILL.md) | **Entry B, from code.** HLSL → explained Mermaid design of the equivalent Shader Graph, every node and port checked against the docs for the project's exact Shader Graph version → asks to build | No (optional, for package version lookup) |
-| [`shadergraph-build`](skills/shadergraph-build/SKILL.md) | **Build and verify.** Mermaid → `.shadergraph`, then compile check, edge-count check, and a pixel comparison with the original (teardown) or a preset preview sheet (brainstorm) | Yes |
+| [`shader-brainstorm`](skills/shader-brainstorm/SKILL.md) | **1. Idea → effect brief.** Conversation, 2–3 approaches, plain-language brief (no nodes, no code) | No |
+| [`shader-teardown`](skills/shader-teardown/SKILL.md) | **2. Brief or code → explained node design.** Every node and port checked against the docs for the project's exact Shader Graph version | No (optional, for package version lookup) |
+| [`shadergraph-build`](skills/shadergraph-build/SKILL.md) | **3. Design → `.shadergraph`, verified.** Compile and edge checks, then a pixel comparison with the original (from code) or a preview sheet with a refine loop (from a brief) | Yes |
 
 Inside `shadergraph-build`:
 

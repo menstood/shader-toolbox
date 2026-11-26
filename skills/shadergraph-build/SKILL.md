@@ -1,11 +1,11 @@
 ---
 name: shadergraph-build
-description: Build a real Unity Shader Graph (.shadergraph) from a shader-teardown or shader-brainstorm Mermaid design, then verify it in the running Editor (import, compile messages, nodes/edges that survived loading) and either compare renders pixel by pixel with the original HLSL shader or render a preset preview sheet. Use after shader-teardown or shader-brainstorm once the user said yes to building. Needs a running Unity Editor with com.unity.pipeline, the official Unity CLI, and Python 3.
+description: Stage 3 of the Shader Toolbox pipeline (brainstorm → teardown → build). Build a real Unity Shader Graph (.shadergraph) from a shader-teardown Mermaid design, then verify it in the running Editor (import, compile messages, nodes/edges that survived loading) and either compare renders pixel by pixel with the original HLSL shader or render a preset preview sheet and refine. Use after shader-teardown once the user said yes to building. Needs a running Unity Editor with com.unity.pipeline, the official Unity CLI, and Python 3.
 ---
 
 # Shader Graph build — Mermaid → .shadergraph → verified
 
-The last stage of the Shader Toolbox pipeline: **shader-teardown** (from code) or **shader-brainstorm** (from an idea) → user says yes → this skill. It turns their Mermaid design into a `.shadergraph` for the project's exact Shader Graph version, and proves it works. Nothing is hand-typed from memory: node classes, slot IDs, port names, defaults and setting values all come from the running Editor.
+Stage 3 of the pipeline: **shader-brainstorm → shader-teardown → shadergraph-build**. It always builds from a **teardown** (whose input was shader code or a brainstorm brief), after the user said yes. It turns the teardown's Mermaid design into a `.shadergraph` for the project's exact Shader Graph version, and proves it works. Nothing is hand-typed from memory: node classes, slot IDs, port names, defaults and setting values all come from the running Editor.
 
 Scripts are in `scripts/`:
 
@@ -49,13 +49,13 @@ Expect about 200 nodes and 0 failures (17.3 has 205). Re-dump whenever the Shade
 PYTHONIOENCODING=utf-8 python -I <skill>/scripts/mermaid2sg.py \
   --md teardown.md --catalog sg_catalog.json \
   --samples "<project>/Library/PackageCache/com.unity.shadergraph@<hash>" \
-  --shader Original.shader \          # display names, defaults, Range sliders
+  --shader Original.shader \          # from code: display names, defaults, Range sliders
   --hlsl <project>/Assets/.../Funcs.hlsl --hlsl-guid <guid> \
-  --names names.json \                # optional display-name overrides
+  --names names.json \                # from a brief: <Name>.names.json; otherwise optional overrides
   --out Name.shadergraph
 ```
 
-Then copy the file into the project folder. `--samples` supplies Unity's own serialized templates for properties, property nodes, the URP target and the Master Stack blocks. On failure, the converter lists every problem (unknown node, missing port, bad setting) and writes nothing. Fix the Mermaid, don't patch the output.
+From a brief there's no `--shader`: defaults and sliders come from the Mermaid property hints (`= value`, `range(min,max)`) and names from `--names`. Then copy the file into the project folder. `--samples` supplies Unity's own serialized templates for properties, property nodes, the URP target and the Master Stack blocks. On failure, the converter lists every problem (unknown node, missing port, bad setting) and writes nothing. Fix the Mermaid, don't patch the output.
 
 ## 4. Check
 
@@ -74,7 +74,7 @@ What to expect from a correct graph is a mean difference well under 1% and no pi
 
 **Animated shaders** (`_Time` / Time node): the two shaders are rendered a moment apart, so moving patterns differ slightly (sparse full-intensity pixels on thresholds such as foam). Compare once with the motion inputs zeroed (e.g. `vector _WaveSpeed=0,0,0,0`); that run must be pixel-exact.
 
-## 5b. Preview (no original, e.g. from shader-brainstorm; or extra review after 5)
+## 5b. Preview (from a brief, so no original; or extra review after 5)
 
 Write `Temp/sgbuild_preview.txt` (format in the script header: `shader=`, then `preset <Name>` rows with `float` / `color` / `vector` / `texture` overrides), then run `PreviewShader.cs`. Read the sheet: rows are presets; columns are sphere lit from the front, sphere lit from the top, and a plane at a grazing angle.
 
@@ -84,6 +84,14 @@ Statistics per view:
 - `black`: dark pixels. All-black usually means a broken connection.
 
 A `WARNING properties not on shader` line means a preset names a property the graph doesn't have, usually a typo.
+
+Pick **2–3 presets** that show the design's range (e.g. Default / Calm / Stormy, from the brief's properties). Show the sheet to the user.
+
+**Refine loop:** the user says what to change.
+- A **tuning** change ("foam a bit smaller"): update the property default (or node setting) in the teardown's Mermaid, show only the changed step and diagram part, then re-convert, re-check and re-preview.
+- A **look or intent** change ("add sparkles"): update the brief (shader-brainstorm §6), then teardown, then build again.
+
+Repeat until the user is happy.
 
 ## 6. Assign to a material (if asked)
 
