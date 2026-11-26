@@ -9,6 +9,7 @@ Generic Unity Editor access (connecting, running commands, console, screenshots)
 | Skill | Stage | Needs a running Editor? |
 |---|---|---|
 | [`shader-teardown`](skills/shader-teardown/SKILL.md) | **Analysis.** HLSL → Mermaid diagram of the equivalent Shader Graph, every node and port checked against the docs for the project's exact Shader Graph version | No (optional, for package version lookup) |
+| [`shader-brainstorm`](skills/shader-brainstorm/SKILL.md) | **Design from conversation.** Describe an effect → approaches → explained Mermaid design for your exact Shader Graph version → (on yes) build + preview + refine loop. No HLSL needed | Only for building |
 | [`shadergraph-build`](skills/shadergraph-build/SKILL.md) | **Generation + validation.** Mermaid → `.shadergraph`, then import/compile check, edge-count check, and pixel comparison against the original shader | Yes |
 
 Inside `shadergraph-build`:
@@ -19,6 +20,7 @@ Inside `shadergraph-build`:
 | `scripts/mermaid2sg.py` | Generation: Mermaid → `.shadergraph` (offline) | Python 3 |
 | `scripts/GraphCheck.cs` | Validation: import, compile messages, node/edge survival | Editor |
 | `scripts/CompareShaders.cs` | Validation: render original vs graph, pixel diff sheet | Editor |
+| `scripts/PreviewShader.cs` | Validation: render one shader with presets, NaN/blown/black stats | Editor |
 
 ## Prerequisites
 

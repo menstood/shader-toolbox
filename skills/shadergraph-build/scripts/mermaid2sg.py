@@ -285,7 +285,8 @@ TEX_DEFAULT = {"white": 0, "black": 1, "grey": 2, "gray": 2, "bump": 3, "linearg
 
 
 def get_property(label, key):
-    # "_Ref : Type", optional "= (1,2,3)", optional flags "hidden", "normal"
+    # "_Ref : Type", optional "= (1,2,3)" or "= 0.5", optional "range(min,max)" (Float slider),
+    # optional flags "hidden", "normal"
     m = re.match(r"(_\w+)\s*:\s*(\w+)(.*)$", label)
     if not m:
         fail(f"{key}: bad property label '{label}'")
@@ -319,7 +320,7 @@ def get_property(label, key):
         p["m_Value"] = dict(zip("rgba", vals))
     elif ptype == "float":
         p["m_Value"] = (default or parse_floats(sval) or [0.0])[0]
-        rng = re.match(r"Range\s*\(\s*([-\d.]+)\s*,\s*([-\d.]+)", src.get("type", ""))
+        rng = re.match(r"Range\s*\(\s*([-\d.]+)\s*,\s*([-\d.]+)", src.get("type", ""))             or re.search(r"range\s*\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)", rest, re.I)  # Mermaid hint
         if rng:
             p["m_FloatType"] = 1
             p["m_RangeValues"] = {"x": float(rng.group(1)), "y": float(rng.group(2))}

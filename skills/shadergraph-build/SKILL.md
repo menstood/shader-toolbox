@@ -15,6 +15,7 @@ Scripts are in `scripts/`:
 | `mermaid2sg.py` | Python | Converts the teardown's Mermaid diagrams into one `.shadergraph`. Fails loudly on any node, port or setting it can't map |
 | `GraphCheck.cs` | Editor (`script eval --file`) | Imports the graph, reports compile messages, loads it through Shader Graph's importer and counts nodes / edges / nodes with errors, writes the generated HLSL to `Temp/` |
 | `CompareShaders.cs` | Editor (`script eval --file`) | Renders the original shader and the graph on the same sphere under 5 light directions, reports pixel differences, saves an original / graph / diff sheet |
+| `PreviewShader.cs` | Editor (`script eval --file`) | Renders one shader with property presets (sphere front/top light, plane at grazing angle) for visual review when there's no original; reports NaN / blown-out / black pixels |
 
 ## Before you start
 
@@ -38,7 +39,7 @@ Expect about 200 nodes and 0 failures (17.3 has 205). Re-dump whenever the Shade
 ## 2. Prepare the inputs
 
 - **Mermaid:** the teardown markdown. Every ```` ```mermaid ```` block is read, and diagrams are stitched through `[["NAME"]]` boxes. It must follow shader-teardown's conventions: exact node names, `Key: value` settings, port names on every edge.
-- **Property hints** for anything the original `Properties` block doesn't cover: `= (x,y,z)` default, `hidden` (exposed but `[HideInInspector]`, for values set from script), `normal` (bump default texture).
+- **Property hints** for anything the original `Properties` block doesn't cover: `= (x,y,z)` default, `hidden` (exposed but `[HideInInspector]`, for values set from script), `normal` (bump default texture), `range(min,max)` (Float slider, when there's no `.shader` to take the Range from).
 - **Custom Function file:** write the teardown's HLSL into the project folder as a `.hlsl` file. Functions must be named `<Name>_float` and guarded with `#if defined(SHADERGRAPH_PREVIEW) || !defined(UNIVERSAL_PIPELINE_CORE_INCLUDED)` plus a fallback branch. Import it, then read its GUID: `unity command script eval --code 'return UnityEditor.AssetDatabase.AssetPathToGUID("Assets/.../Funcs.hlsl");'`.
 - **Display names (optional):** a JSON `{ "_Ref": "Display Name" }` file. Use it when the source labels are in a language the user can't read, or are unclear. Offer translations; don't silently keep foreign-language labels.
 
@@ -72,6 +73,17 @@ Write `Temp/sgbuild_compare.txt` (format in the script header: `original=`, `gra
 What to expect from a correct graph is a mean difference well under 1% and no pixel above 5%. Small leftovers concentrated in a highlight usually come from Shader Graph renormalizing interpolated normals per pixel. Large or uniform differences mean a real bug (see Gotchas).
 
 **Animated shaders** (`_Time` / Time node): the two shaders are rendered a moment apart, so moving patterns differ slightly (sparse full-intensity pixels on thresholds such as foam). Compare once with the motion inputs zeroed (e.g. `vector _WaveSpeed=0,0,0,0`); that run must be pixel-exact.
+
+## 5b. Preview (no original, e.g. from shader-brainstorm; or extra review after 5)
+
+Write `Temp/sgbuild_preview.txt` (format in the script header: `shader=`, then `preset <Name>` rows with `float` / `color` / `vector` / `texture` overrides), then run `PreviewShader.cs`. Read the sheet: rows are presets; columns are sphere lit from the front, sphere lit from the top, and a plane at a grazing angle.
+
+Statistics per view:
+- `nan`: must be 0. NaN pixels show magenta.
+- `blown>1`: values above 1. Fine for emissive glow, otherwise often an Add that should be a Lerp.
+- `black`: dark pixels. All-black usually means a broken connection.
+
+A `WARNING properties not on shader` line means a preset names a property the graph doesn't have, usually a typo.
 
 ## 6. Assign to a material (if asked)
 

@@ -87,11 +87,11 @@ unity setup <client> --dry-run   # preview the commands first
 
 ```bash
 # example: Claude Code
-cp -r <toolbox>/skills/shader-teardown <toolbox>/skills/shadergraph-build ~/.claude/skills/
+cp -r <toolbox>/skills/shader-teardown <toolbox>/skills/shader-brainstorm <toolbox>/skills/shadergraph-build ~/.claude/skills/
 ```
 ```powershell
 # example: Codex on Windows
-Copy-Item -Recurse <toolbox>\skills\shader-teardown, <toolbox>\skills\shadergraph-build $HOME\.agents\skills\
+Copy-Item -Recurse <toolbox>\skills\shader-teardown, <toolbox>\skills\shader-brainstorm, <toolbox>\skills\shadergraph-build $HOME\.agents\skills\
 ```
 
 For agents without a skills folder, point the agent at `skills/<name>/SKILL.md` and this runbook.
@@ -120,6 +120,7 @@ On a different CLI or Pipeline version, re-check names and flags first: `unity c
 | Convert (offline) | `PYTHONIOENCODING=utf-8 python -I <toolbox>/skills/shadergraph-build/scripts/mermaid2sg.py --md teardown.md --catalog Temp/sg_catalog.json --samples Library/PackageCache/com.unity.shadergraph@<hash> --shader Original.shader --out Name.shadergraph` | output file only |
 | Import new files | `unity command script eval --code 'UnityEditor.AssetDatabase.Refresh(); return "ok";'` | asset import |
 | Graph check | write `Temp/sgbuild_check.txt`, then `unity command script eval --file .../GraphCheck.cs --timeout 120` | `Temp/sgbuild_check_result.txt`, `Temp/<Name>.generated.shader` |
+| Preview (no original) | write `Temp/sgbuild_preview.txt`, then `unity command script eval --file .../PreviewShader.cs --timeout 180` | `Temp/sgbuild_preview_result.txt`, `Temp/sgbuild_preview.png` |
 | Render compare | write `Temp/sgbuild_compare.txt`, then `unity command script eval --file .../CompareShaders.cs --timeout 180` | `Temp/sgbuild_compare_result.txt`, `Temp/sgbuild_compare.png` |
 | Console check | `unity command console status` → `groundTruth.consoleErrors` must be 0; details: `unity command console get --level error` | |
 | Material view | `unity command capture scene_view --output-path Temp/sg_material.png` | PNG |
