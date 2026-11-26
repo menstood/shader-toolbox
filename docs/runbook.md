@@ -151,6 +151,15 @@ There are **no Shader Graph commands** in Pipeline 1.0.1 (`unity command --query
 | `script eval` returned `{output, diagnostics, success, result}` | returns the value; failure = exit code 6 |
 | `unity command` listed every command | lists groups; `unity command <group>` lists commands |
 
+### Capture gotcha: `--width/--height` stretch, they don't re-frame
+
+`unity command capture game_view --width W --height H` renders the camera at **its own aspect** (the Game view window's, e.g. 2.01, not 16:9) and then **scales the result to W×H**. Any other ratio squashes the image (verified 2026-11-26: a character's width/height ratio went 0.667 → 0.375 at 1080×1080). Read the aspect first and capture at exactly that ratio, then crop, never resize:
+
+```bash
+unity command script eval --code 'return UnityEngine.Camera.main.aspect;'   # e.g. 2.0126
+unity command capture game_view --width 2174 --height 1080 --output-path shot.png   # 1080 × aspect
+```
+
 ## 5. Exit codes and stuck calls
 
 - Exit **2**: bad arguments, nothing ran. Fix the command line.
