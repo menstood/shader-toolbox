@@ -2,7 +2,7 @@
 // shader compile messages, nodes/edges that survived loading, nodes with errors.
 // Also writes Shader Graph's generated HLSL so it can be grepped.
 // Config: Temp/sgbuild_check.txt with one line `graph=Assets/.../Name.shadergraph`
-// Run:    unity command eval_file --file <this> --timeout 60000
+// Run:    unity command script eval --file <this> --timeout 120
 // Output: returned text, also written to Temp/sgbuild_check_result.txt (survives a CLI timeout).
 string graphPath = null;
 foreach (var line in System.IO.File.ReadAllLines("Temp/sgbuild_check.txt"))

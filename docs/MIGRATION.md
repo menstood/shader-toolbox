@@ -12,22 +12,10 @@ Migrated from `menstood/unity-pipeline-commands-skill` at commit `713173d` (2026
 
 ## Compatibility status
 
-| Item | Status |
-|---|---|
-| CLI installed on the migration machine | `1.0.0-beta.2` (stable `1.1.0` available, not installed) |
-| `unity command`, `unity status`, `--timeout <seconds>` | **Verified** from `--help` on 1.0.0-beta.2 |
-| `unity skill install ... --skill unity-pipeline` | **From the 1.1.0 changelog only**, not run |
-| `eval_file`, `"console get"`, `"console clear"`, `"editor set_auto_tick"`, `screenshot --view scene` | **Unverified.** Pipeline commands; need a connected Editor (`unity command` lists them) |
-| `--timeout 60000` on `eval_file` lines | **Open question.** CLI option is seconds; may have been an `eval_file` arg in ms |
+Superseded by [runbook.md](runbook.md): all commands used by the skills were verified end to end on CLI 1.1.0 + Pipeline 1.0.1 (2026-11-26), and the old → new command mapping is in its section 4.
 
 ## Verification done at migration
 
 - `python -I -m py_compile mermaid2sg.py` → OK
-- `python -I mermaid2sg.py --help` → OK
 - `grep unity-pipeline-commands` over the repo → no references
 - Secret / private path scan of migrated files → none found
-
-## Not verified (no running Editor at migration time)
-
-- Catalog dump, `.shadergraph` generation, import/compile check, pixel comparison: end-to-end **not run**.
-- First task with an Editor: run `unity command` to list the Pipeline's commands, update the command lines in `shadergraph-build/SKILL.md`, then do one full teardown → build → compare on a known shader.

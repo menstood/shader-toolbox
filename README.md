@@ -40,4 +40,4 @@ Install these skills by copying or symlinking `skills/<name>` into your agent's 
 - `shadergraph-build` currently targets URP **Unlit**, Opaque, single graph, no Sub Graphs or Keywords.
 - A visual comparison is required before trusting a generated graph. A compiling graph can still have silently dropped edges.
 
-See [docs/MIGRATION.md](docs/MIGRATION.md) for provenance and verification status.
+Agents: start with [docs/runbook.md](docs/runbook.md) (verified commands, versions, preflight). Provenance: [docs/MIGRATION.md](docs/MIGRATION.md).

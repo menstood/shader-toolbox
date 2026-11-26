@@ -1,0 +1,93 @@
+# Runbook: running Shader Toolbox on a live Unity Editor
+
+For agents. Exact commands verified end to end on **2026-11-26**:
+
+| Component | Version |
+|---|---|
+| Unity CLI | 1.1.0 |
+| `com.unity.pipeline` | 1.0.1 |
+| Unity Editor | 6000.3.13f1 |
+| URP / Shader Graph | 17.3.0 / 17.3.0 |
+| OS | Windows 11 |
+
+Generic Editor control belongs to Unity's own skills, not this repo: **`unity-cli`** (CLI, projects, editors, build/test) and **`unity-pipeline`** (commands against a running Editor). This runbook covers only what the shader workflow needs, and where the official tooling stops.
+
+## 0. One-time setup
+
+```bash
+unity upgrade                         # CLI 1.1+ (adds `unity skill`)
+unity skill install claude-code --skill unity-cli,unity-pipeline
+# in the Unity project:
+unity pipeline install                # or: unity pipeline upgrade
+```
+
+- `unity skill install claude-code` with no `--skill` installs ~30 skills from Unity-Technologies/skills. Pick only what you need.
+- `shader-graph-create-custom-node` (official) requires **Shader Graph ≥ 17.5**. It does not apply to 17.3 projects. On 17.5+, consider it for Custom Function nodes instead of the file-mode `<Name>_float` pattern.
+- After `unity pipeline upgrade`, an open Editor keeps the **old** package until it resolves. `unity pipeline editors` shows the loaded `pipelineVersion`. Force it with `unity command package resolve`, then `unity status --until-ready`. The resolve call's own connection is cut by the domain reload and logs two `/api/exec` errors; clear the console afterwards.
+
+## 1. Preflight (every session)
+
+```bash
+unity status                          # port, state=ready, project, version
+unity pipeline editors                # pipelineVersion actually loaded
+unity command editor set_auto_tick --enabled true
+unity command console clear
+grep -A1 '"com.unity.shadergraph"' Packages/packages-lock.json   # pin the SG version
+```
+
+On a different CLI or Pipeline version, re-check names and flags first: `unity command <group>` (e.g. `script`, `console`, `capture`) lists commands with their flags.
+
+## 2. Shader workflow commands
+
+| Step | Command | Writes |
+|---|---|---|
+| Node catalog | `unity command script eval --file <toolbox>/skills/shadergraph-build/scripts/SgCatalog.cs --timeout 120` | `Temp/sg_catalog.json` |
+| Convert (offline) | `PYTHONIOENCODING=utf-8 python -I <toolbox>/skills/shadergraph-build/scripts/mermaid2sg.py --md teardown.md --catalog Temp/sg_catalog.json --samples Library/PackageCache/com.unity.shadergraph@<hash> --shader Original.shader --out Name.shadergraph` | output file only |
+| Import new files | `unity command script eval --code 'UnityEditor.AssetDatabase.Refresh(); return "ok";'` | asset import |
+| Graph check | write `Temp/sgbuild_check.txt`, then `unity command script eval --file .../GraphCheck.cs --timeout 120` | `Temp/sgbuild_check_result.txt`, `Temp/<Name>.generated.shader` |
+| Render compare | write `Temp/sgbuild_compare.txt`, then `unity command script eval --file .../CompareShaders.cs --timeout 180` | `Temp/sgbuild_compare_result.txt`, `Temp/sgbuild_compare.png` |
+| Console check | `unity command console status` → `groundTruth.consoleErrors` must be 0; details: `unity command console get --level error` | |
+| Material view | `unity command capture scene_view --output-path Temp/sg_material.png` | PNG |
+
+`script eval --file` accepts an absolute path outside the project, so the scripts run straight from the toolbox checkout. Nothing is copied into `Assets/`.
+
+## 3. Official commands useful for shader work
+
+| Need | Command |
+|---|---|
+| Shader property list (name, type, range, flags) | `unity command material get_shader_properties --shader "<name>"` |
+| Find shaders | `unity command material list_shaders --filter <text>` |
+| Read / set material values | `unity command material get_properties --material <ref>` / `material set_properties ... --confirm true` |
+| Installed packages | `unity command package list` |
+| Run a C# builder without domain reload | `unity command script run --file AgentScripts/X.cs --entry X.Main` |
+
+There are **no Shader Graph commands** in Pipeline 1.0.1 (`unity command --query shader` returns only the `material` group). Catalog dump, graph load check and render comparison stay in this repo's scripts.
+
+## 4. Command changes from the old setup
+
+| Old (CLI 1.0.0-beta.2, Pipeline 0.9.1) | Now (CLI 1.1.0, Pipeline 1.0.1) |
+|---|---|
+| `unity command eval_file --file X --timeout 60000` | `unity command script eval --file X --timeout 120` (seconds) |
+| `unity command "console get"` | `unity command console get` / `console status` (no quoting needed) |
+| `unity command "editor set_auto_tick" --enable true` | `unity command editor set_auto_tick --enabled true` |
+| `unity command screenshot --view scene` | `unity command capture scene_view --output-path <png>` |
+| snake_case flags | kebab-case flags (`--output-path`, `--dry-run`); unknown flags are refused |
+| `script eval` returned `{output, diagnostics, success, result}` | returns the value; failure = exit code 6 |
+| `unity command` listed every command | lists groups; `unity command <group>` lists commands |
+
+## 5. Exit codes and stuck calls
+
+- Exit **2**: bad arguments, nothing ran. Fix the command line.
+- Exit **6**: ran and failed, or no Editor. Read the error; for "no Pipeline instance", `unity status --until-ready`.
+- Long call: `unity command editor status` answers even when a modal dialog blocks the main thread (`blocked_by_dialog`). A human must dismiss it.
+
+## 6. Verification record (2026-11-26, endfielding project)
+
+| Check | Result |
+|---|---|
+| `SgCatalog.cs` | 205 nodes, 0 failed (~3 s) |
+| Fixture `examples/unlit-tint` → `mermaid2sg.py` | 13 nodes (5 blocks), 9 edges, 3 properties |
+| `GraphCheck.cs` on fixture | messages=0, nodes=13, edges=9 (9/9), nodesWithError=0 |
+| `CompareShaders.cs` on fixture (`_MainTex=rgba 0.8,0.6,0.4,0.5`) | meanDiff 0.00000, maxDiff 0 under all 5 lights |
+| `GraphCheck.cs` on FaceToonSG (290 nodes) | messages=0, edges=383, nodesWithError=0 |
+| `CompareShaders.cs` FaceToonSG vs original | **fails**: meanDiff ~0.18 with defaults, uniform across lights. The graph file was edited (2026-11-14) after its recorded ~0.1% pass (2026-11-03); not caused by the CLI/Pipeline change, which reproduces the fixture exactly. Open item. |

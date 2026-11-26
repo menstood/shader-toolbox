@@ -11,24 +11,24 @@ Scripts are in `scripts/`:
 
 | Script | Runs in | Does |
 |---|---|---|
-| `SgCatalog.cs` | Editor (`eval_file`) | Dumps every Shader Graph node of the installed version to `Temp/sg_catalog.json`: class, slots (id, name, direction, serialized JSON) and, for every UI setting, the node JSON each value produces |
+| `SgCatalog.cs` | Editor (`script eval --file`) | Dumps every Shader Graph node of the installed version to `Temp/sg_catalog.json`: class, slots (id, name, direction, serialized JSON) and, for every UI setting, the node JSON each value produces |
 | `mermaid2sg.py` | Python | Converts the teardown's Mermaid diagrams into one `.shadergraph`. Fails loudly on any node, port or setting it can't map |
-| `GraphCheck.cs` | Editor (`eval_file`) | Imports the graph, reports compile messages, loads it through Shader Graph's importer and counts nodes / edges / nodes with errors, writes the generated HLSL to `Temp/` |
-| `CompareShaders.cs` | Editor (`eval_file`) | Renders the original shader and the graph on the same sphere under 5 light directions, reports pixel differences, saves an original / graph / diff sheet |
+| `GraphCheck.cs` | Editor (`script eval --file`) | Imports the graph, reports compile messages, loads it through Shader Graph's importer and counts nodes / edges / nodes with errors, writes the generated HLSL to `Temp/` |
+| `CompareShaders.cs` | Editor (`script eval --file`) | Renders the original shader and the graph on the same sphere under 5 light directions, reports pixel differences, saves an original / graph / diff sheet |
 
 ## Before you start
 
 - **Ask before writing into the project.** Put everything in one new folder (e.g. `Assets/_ShaderGraphBuild/`). If the project isn't under version control, say so, and offer `git init` with a Unity `.gitignore` plus a baseline commit, so the work can be reverted.
 - Editor connection and generic command syntax come from the **official Unity CLI** and Unity's **`unity-pipeline` agent skill** (`unity skill install <client> --skill unity-pipeline`, CLI 1.1+). This skill does not maintain its own command reference.
-- **Discover, don't assume.** The `unity command ...` lines below were last verified with Pipeline 0.9.x and CLI 1.0.0-beta.2, where grouped command names had to be quoted (`unity command "console get"`, `unity command "editor set_auto_tick" --enable true`). Before first use on a new CLI/Pipeline version, run `unity command` (lists available commands) and `unity status`, and adapt the names. The shader-specific part, the four scripts, does not depend on CLI syntax: each only needs *some* way to run an Editor C# file (`eval_file` or equivalent).
-- `--timeout`: the CLI's own `--timeout` is in **seconds** (default 30). The `--timeout 60000` values below were written for the beta; confirm whether your version treats them as the CLI option or as an `eval_file` argument.
-- Turn on auto-tick first, so the Editor keeps working while it's in the background.
-- The CLI waits only about 30 s. Every Editor script here also writes its result to a `Temp/sgbuild_*_result.txt` file. If the CLI times out (first renders compile shader variants), wait for that file instead of re-running.
+- Command lines below are **verified on CLI 1.1.0 + Pipeline 1.0.1** (see `docs/runbook.md` at the repo root). On another version, run `unity command <group>` to check names and flags before use. The scripts themselves only need a way to run an Editor C# file.
+- `--timeout` on `script eval` is the command's own, in **seconds** (default 30).
+- Turn on auto-tick first, so the Editor keeps working while it's in the background: `unity command editor set_auto_tick --enabled true`.
+- Every Editor script here also writes its result to a `Temp/sgbuild_*_result.txt` file. If a call times out (first renders compile shader variants), wait for that file instead of re-running.
 
 ## 1. Node catalog (once per Shader Graph version)
 
 ```bash
-unity command eval_file --file <skill>/scripts/SgCatalog.cs --timeout 60000
+unity command script eval --file <skill>/scripts/SgCatalog.cs --timeout 120
 cp <project>/Temp/sg_catalog.json <work dir>/
 ```
 
@@ -38,7 +38,7 @@ Expect about 200 nodes and 0 failures (17.3 has 205). Re-dump whenever the Shade
 
 - **Mermaid:** the teardown markdown. Every ```` ```mermaid ```` block is read, and diagrams are stitched through `[["NAME"]]` boxes. It must follow shader-teardown's conventions: exact node names, `Key: value` settings, port names on every edge.
 - **Property hints** for anything the original `Properties` block doesn't cover: `= (x,y,z)` default, `hidden` (exposed but `[HideInInspector]`, for values set from script), `normal` (bump default texture).
-- **Custom Function file:** write the teardown's HLSL into the project folder as a `.hlsl` file. Functions must be named `<Name>_float` and guarded with `#if defined(SHADERGRAPH_PREVIEW) || !defined(UNIVERSAL_PIPELINE_CORE_INCLUDED)` plus a fallback branch. Import it, then read its GUID: `AssetDatabase.AssetPathToGUID(path)` via `eval`.
+- **Custom Function file:** write the teardown's HLSL into the project folder as a `.hlsl` file. Functions must be named `<Name>_float` and guarded with `#if defined(SHADERGRAPH_PREVIEW) || !defined(UNIVERSAL_PIPELINE_CORE_INCLUDED)` plus a fallback branch. Import it, then read its GUID: `unity command script eval --code 'return UnityEditor.AssetDatabase.AssetPathToGUID("Assets/.../Funcs.hlsl");'`.
 - **Display names (optional):** a JSON `{ "_Ref": "Display Name" }` file. Use it when the source labels are in a language the user can't read, or are unclear. Offer translations; don't silently keep foreign-language labels.
 
 ## 3. Convert
@@ -59,7 +59,7 @@ Then copy the file into the project folder. `--samples` supplies Unity's own ser
 
 Write `Temp/sgbuild_check.txt` containing `graph=Assets/.../Name.shadergraph`, then run `GraphCheck.cs`. Pass criteria:
 
-- `messages=0` and an empty console (`unity command "console get"`)
+- `messages=0` and an empty console (`unity command console status`: `groundTruth.consoleErrors` = 0)
 - the loaded **edge count equals the converter's edge count** (Shader Graph drops edges it doesn't accept, silently)
 - `nodesWithError=0`
 - the property list shows the expected reference names, display names, and `[hidden]` flags
@@ -72,7 +72,7 @@ What to expect from a correct graph is a mean difference well under 1% and no pi
 
 ## 6. Assign to a material (if asked)
 
-Switching a material's shader keeps values for matching reference names. Set textures and values, `EditorUtility.SetDirty`, `AssetDatabase.SaveAssets`, then **read the values back from the `.mat` file**. Then screenshot (`unity command screenshot --view scene`) after framing with `SceneView.LookAt`. Script-driven values (head direction etc.) are a snapshot. Say that the original's per-frame setter script is needed for animation.
+Switching a material's shader keeps values for matching reference names. Set textures and values, `EditorUtility.SetDirty`, `AssetDatabase.SaveAssets`, then **read the values back from the `.mat` file**. Then capture (`unity command capture scene_view --output-path Temp/sg_material.png`) after framing with `SceneView.LookAt`. Script-driven values (head direction etc.) are a snapshot. Say that the original's per-frame setter script is needed for animation.
 
 ## Gotchas (all hit in practice)
 
@@ -82,7 +82,7 @@ Switching a material's shader keeps values for matching reference names. Set tex
 - **Write after reimport, then verify on disk.** Setting a material value right after its shader reimports can be lost. Read the `.mat` back.
 - **sRGB colors in pixel tests.** `Material.SetColor` converts to linear in a linear-space project (0.5 → 0.214). Compute expected values with `Color.linear`.
 - **Dynamic vectors** resolve to the *smallest* connected width (Float excluded), so a Vector 4 Color into a Vector 3 path is truncated automatically. `(.xyz)` edge hints don't need Swizzle nodes.
-- **Your own failed commands show up as console errors.** Clear the console (`"console clear"`) before each check.
+- **Your own failed commands show up as console errors.** Clear the console (`unity command console clear`) before each check. A domain reload during a call (package resolve, recompile) also logs `/api/exec` connection errors; clear them too.
 - **Windows:** run Python with `PYTHONIOENCODING=utf-8`. Labels contain `→` and may contain non-ASCII display names.
 
 ## Limits

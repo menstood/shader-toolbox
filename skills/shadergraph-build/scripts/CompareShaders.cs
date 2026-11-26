@@ -12,9 +12,9 @@
 //   color _Tint=1,0.5,0.3,1
 //   vector _HeadForward=0,0,1,0                 (also used for properties not in Properties)
 // Every property both shaders share starts from the original's defaults.
-// Run:    unity command eval_file --file <this> --timeout 120000
+// Run:    unity command script eval --file <this> --timeout 180
 // Output: returned text, also written to Temp/sgbuild_compare_result.txt; sheet at Temp/sgbuild_compare.png.
-// The first render compiles both shaders' variants and can outlast the CLI's 30 s wait: read the
+// The first render compiles both shaders' variants and can outlast the default 30 s timeout: read the
 // result file if the CLI times out.
 string origPath = null, graphPath = null;
 var cfg = System.IO.File.ReadAllLines("Temp/sgbuild_compare.txt");

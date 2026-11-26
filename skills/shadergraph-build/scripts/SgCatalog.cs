@@ -1,6 +1,6 @@
 // Dumps every Shader Graph node type of the installed version: title, class, default
 // serialized JSON, slots (id, name, direction, slot class, JSON) and each UI setting with the
-// node JSON produced for every allowed value. Run with: unity command eval_file --file <this>
+// node JSON produced for every allowed value. Run with: unity command script eval --file <this> --timeout 120
 var asm = System.Type.GetType("UnityEditor.ShaderGraph.AbstractMaterialNode, Unity.ShaderGraph.Editor").Assembly;
 var baseT = asm.GetType("UnityEditor.ShaderGraph.AbstractMaterialNode");
 var titleT = asm.GetType("UnityEditor.ShaderGraph.TitleAttribute");
