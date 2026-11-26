@@ -27,12 +27,11 @@ Inside `shadergraph-build`:
 - For `shadergraph-build`: the `com.unity.pipeline` package in the project, the official Unity CLI, and Unity's `unity-pipeline` agent skill:
 
 ```bash
-unity upgrade                      # CLI 1.1+ provides `unity skill`
-unity pipeline install             # in the project; also installs the unity-pipeline skill
-unity skill install <client> --skill unity-pipeline   # if it was not installed
+unity setup <client>               # e.g. `unity setup claude`; official Unity plugin/skills for your agent
+unity pipeline install             # in each Unity project
 ```
 
-Install these skills by copying or symlinking `skills/<name>` into your agent's skills folder (e.g. `~/.claude/skills/`).
+Then copy or symlink `skills/<name>` into the same skills folder as the agent's Unity skills. Every supported agent and its folder is listed in [docs/runbook.md §0](docs/runbook.md#0-one-time-setup).
 
 ## Limitations
 

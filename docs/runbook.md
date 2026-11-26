@@ -5,6 +5,7 @@ For agents. Exact commands verified end to end on **2026-11-26**:
 | Component | Version |
 |---|---|
 | Unity CLI | 1.1.0 |
+| Claude Code Unity plugin | `unity@claude-plugins-official` 0.1.9-beta |
 | `com.unity.pipeline` | 1.0.1 |
 | Unity Editor | 6000.3.13f1 |
 | URP / Shader Graph | 17.3.0 / 17.3.0 |
@@ -37,10 +38,11 @@ irm https://unity.com/install.ps1 | iex
 Open a new shell, then:
 
 ```bash
-unity --version                       # need 1.1+ for `unity skill`
+unity --version                       # need 1.1+ for `unity setup` / `unity skill`
 unity upgrade                         # if older
-unity skill install claude-code --skill unity-cli,unity-pipeline
 ```
+
+Then set up your agent (section **0c**).
 
 **b) Add the Pipeline package to each project.** Run this from the project folder with the project open in the Editor:
 
@@ -52,7 +54,49 @@ unity status --until-ready
 
 Without the CLI: **Window → Package Manager → + → Install package by name** → `com.unity.pipeline`.
 
-- `unity skill install claude-code` with no `--skill` installs ~30 skills from Unity-Technologies/skills. Pick only what you need.
+**c) Set up the AI agent (once per machine, per agent).** This is the cleanest path: Unity's official setup command. Where a client supports plugins it installs Unity's plugin, which keeps the Unity skills current. Otherwise it installs the skills directly.
+
+```bash
+unity setup <client>        # one agent
+unity setup all             # every agent found on this machine
+unity setup <client> --dry-run   # preview the commands first
+```
+
+| Agent | Setup command | Unity skills land in (Windows; `~` = user home) |
+|---|---|---|
+| Claude Code | `unity setup claude` → plugin `unity@claude-plugins-official` | `~/.claude/skills/` |
+| OpenAI Codex CLI | `unity setup codex` | `~/.agents/skills/` |
+| GitHub Copilot | `unity setup copilot` | `~/.copilot/skills/` |
+| VS Code (Copilot) | `unity setup vscode` (skills; prints plugin steps) | `~/.copilot/skills/` |
+| Grok Build | `unity setup grok` | `~/.grok/skills/` |
+| Google Antigravity | `unity setup antigravity` | `~/.gemini/config/skills/` |
+| Qwen Code | `unity setup qwen` | `~/.qwen/skills/` |
+| OpenCode | `unity setup opencode` (skills + updater plugin) | `~/.config/opencode/skills/` (also reads `~/.claude/skills/`) |
+| Cursor | `unity skill install cursor` (no `setup` target) | `~/.cursor/skills/` |
+| Windsurf | `unity skill install windsurf` | `~/.codeium/windsurf/skills/` |
+| Cline | `unity skill install cline` | `~/.cline/skills/` |
+| Claude Desktop | `unity skill install claude-desktop` | `%APPDATA%/Claude/skills/` |
+
+- `unity skill install --list` shows every client, its path and install state on this machine. Paths can change between CLI versions, so trust that output over this table.
+- Plugin-based setups (`claude` etc.) take effect in the **next session** (Claude Code: or `/reload-plugins`).
+- `unity skill install <client>` without `--skill` installs all ~35 Unity skills; `--skill a,b` picks some. `unity skill sync <client>` updates them later and keeps copies you edited.
+- Required for this toolbox: **`unity-cli`** and **`unity-pipeline`**. Optional: `shader-graph-create-custom-node` (Shader Graph ≥ 17.5 only).
+- Remove any older third-party Unity CLI/Pipeline skills from the agent's skills folder, so two skills don't give conflicting command syntax.
+
+**d) Install Shader Toolbox's own skills** into the same folder as the agent's Unity skills (table above). Copy or symlink:
+
+```bash
+# example: Claude Code
+cp -r <toolbox>/skills/shader-teardown <toolbox>/skills/shadergraph-build ~/.claude/skills/
+```
+```powershell
+# example: Codex on Windows
+Copy-Item -Recurse <toolbox>\skills\shader-teardown, <toolbox>\skills\shadergraph-build $HOME\.agents\skills\
+```
+
+For agents without a skills folder, point the agent at `skills/<name>/SKILL.md` and this runbook.
+
+Notes:
 - `shader-graph-create-custom-node` (official) requires **Shader Graph ≥ 17.5**. It does not apply to 17.3 projects. On 17.5+, consider it for Custom Function nodes instead of the file-mode `<Name>_float` pattern.
 - After `unity pipeline upgrade`, an open Editor keeps the **old** package until it resolves. `unity pipeline editors` shows the loaded `pipelineVersion`. Force it with `unity command package resolve`, then `unity status --until-ready`. The resolve call's own connection is cut by the domain reload and logs two `/api/exec` errors; clear the console afterwards.
 
