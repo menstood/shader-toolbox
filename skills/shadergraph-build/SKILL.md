@@ -1,11 +1,11 @@
 ---
 name: shadergraph-build
-description: Build a real Unity Shader Graph (.shadergraph) from a shader-teardown Mermaid diagram, then verify it in the running Editor (import, compile messages, nodes/edges that survived loading) and, when the original HLSL shader is available, compare both renders pixel by pixel. Use after shader-teardown when the user wants the graph created, not just diagrammed. Needs a running Unity Editor with com.unity.pipeline, the official Unity CLI, and Python 3.
+description: Build a real Unity Shader Graph (.shadergraph) from a shader-teardown or shader-brainstorm Mermaid design, then verify it in the running Editor (import, compile messages, nodes/edges that survived loading) and either compare renders pixel by pixel with the original HLSL shader or render a preset preview sheet. Use after shader-teardown or shader-brainstorm once the user said yes to building. Needs a running Unity Editor with com.unity.pipeline, the official Unity CLI, and Python 3.
 ---
 
 # Shader Graph build — Mermaid → .shadergraph → verified
 
-Turns the Mermaid produced by **shader-teardown** into a `.shadergraph` for the project's exact Shader Graph version, and proves it works. Nothing is hand-typed from memory: node classes, slot IDs, port names, defaults and setting values all come from the running Editor.
+The last stage of the Shader Toolbox pipeline: **shader-teardown** (from code) or **shader-brainstorm** (from an idea) → user says yes → this skill. It turns their Mermaid design into a `.shadergraph` for the project's exact Shader Graph version, and proves it works. Nothing is hand-typed from memory: node classes, slot IDs, port names, defaults and setting values all come from the running Editor.
 
 Scripts are in `scripts/`:
 

@@ -1,16 +1,38 @@
 # Shader Toolbox
 
-Agent skills for porting hand-written Unity shaders (HLSL / ShaderLab) to Shader Graph and proving the port is correct.
+Agent skills that turn a shader idea or existing shader code into a verified Unity Shader Graph, and explain every step so you learn how it works.
 
 Generic Unity Editor access (connecting, running commands, console, screenshots) is **not** part of this repo. It comes from Unity's official CLI and the official `unity-pipeline` agent skill. Shader Toolbox only holds the shader-specific workflow.
+
+## Pipeline
+
+```mermaid
+flowchart LR
+  idea(["Idea in conversation"]) --> brainstorm["shader-brainstorm<br/>questions → approaches"]
+  code(["Existing HLSL / ShaderLab"]) --> teardown["shader-teardown<br/>read code → map to nodes"]
+  brainstorm --> doc["Explained design:<br/>how it works + Mermaid + node table<br/>(shown to you)"]
+  teardown --> doc
+  doc --> ask{"Build it?"}
+  ask -->|no| done(["Done: you have the explanation"])
+  ask -->|yes| build["shadergraph-build<br/>convert → import → GraphCheck"]
+  build --> verify{"Original shader?"}
+  verify -->|yes| compare["CompareShaders: pixel diff vs original"]
+  verify -->|no| preview["PreviewShader: preset sheet"]
+  compare --> report(["Report + .shadergraph + material"])
+  preview --> refine{"Change something?"}
+  refine -->|yes| doc
+  refine -->|no| report
+```
+
+There are two ways in and one way out. Both entry skills **always show you the explained design first and ask before building**. Nothing is written into a Unity project until you say yes.
 
 ## Skills
 
 | Skill | Stage | Needs a running Editor? |
 |---|---|---|
-| [`shader-teardown`](skills/shader-teardown/SKILL.md) | **Analysis.** HLSL → Mermaid diagram of the equivalent Shader Graph, every node and port checked against the docs for the project's exact Shader Graph version | No (optional, for package version lookup) |
-| [`shader-brainstorm`](skills/shader-brainstorm/SKILL.md) | **Design from conversation.** Describe an effect → approaches → explained Mermaid design for your exact Shader Graph version → (on yes) build + preview + refine loop. No HLSL needed | Only for building |
-| [`shadergraph-build`](skills/shadergraph-build/SKILL.md) | **Generation + validation.** Mermaid → `.shadergraph`, then import/compile check, edge-count check, and pixel comparison against the original shader | Yes |
+| [`shader-brainstorm`](skills/shader-brainstorm/SKILL.md) | **Entry A, from an idea.** Conversation → approaches → explained Mermaid design → asks to build → preview and refine loop. No HLSL needed | Only for building |
+| [`shader-teardown`](skills/shader-teardown/SKILL.md) | **Entry B, from code.** HLSL → explained Mermaid design of the equivalent Shader Graph, every node and port checked against the docs for the project's exact Shader Graph version → asks to build | No (optional, for package version lookup) |
+| [`shadergraph-build`](skills/shadergraph-build/SKILL.md) | **Build and verify.** Mermaid → `.shadergraph`, then compile check, edge-count check, and a pixel comparison with the original (teardown) or a preset preview sheet (brainstorm) | Yes |
 
 Inside `shadergraph-build`:
 
