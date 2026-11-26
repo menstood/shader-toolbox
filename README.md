@@ -1,0 +1,43 @@
+# Shader Toolbox
+
+Agent skills for porting hand-written Unity shaders (HLSL / ShaderLab) to Shader Graph and proving the port is correct.
+
+Generic Unity Editor access (connecting, running commands, console, screenshots) is **not** part of this repo. It comes from Unity's official CLI and the official `unity-pipeline` agent skill. Shader Toolbox only holds the shader-specific workflow.
+
+## Skills
+
+| Skill | Stage | Needs a running Editor? |
+|---|---|---|
+| [`shader-teardown`](skills/shader-teardown/SKILL.md) | **Analysis.** HLSL → Mermaid diagram of the equivalent Shader Graph, every node and port checked against the docs for the project's exact Shader Graph version | No (optional, for package version lookup) |
+| [`shadergraph-build`](skills/shadergraph-build/SKILL.md) | **Generation + validation.** Mermaid → `.shadergraph`, then import/compile check, edge-count check, and pixel comparison against the original shader | Yes |
+
+Inside `shadergraph-build`:
+
+| Part | Role | Runs in |
+|---|---|---|
+| `scripts/SgCatalog.cs` | Unity-side: dump the installed Shader Graph node catalog | Editor |
+| `scripts/mermaid2sg.py` | Generation: Mermaid → `.shadergraph` (offline) | Python 3 |
+| `scripts/GraphCheck.cs` | Validation: import, compile messages, node/edge survival | Editor |
+| `scripts/CompareShaders.cs` | Validation: render original vs graph, pixel diff sheet | Editor |
+
+## Prerequisites
+
+- Unity 6.x project with URP (existing work was done on Unity 6.3 / Shader Graph 17.3; confirm your project's versions)
+- Python 3 (standard library only)
+- For `shadergraph-build`: the `com.unity.pipeline` package in the project, the official Unity CLI, and Unity's `unity-pipeline` agent skill:
+
+```bash
+unity upgrade                      # CLI 1.1+ provides `unity skill`
+unity pipeline install             # in the project; also installs the unity-pipeline skill
+unity skill install <client> --skill unity-pipeline   # if it was not installed
+```
+
+Install these skills by copying or symlinking `skills/<name>` into your agent's skills folder (e.g. `~/.claude/skills/`).
+
+## Limitations
+
+- Not every shader can be expressed in Shader Graph: multi-pass, stencil, GrabPass, geometry/tessellation stages need manual work. The teardown lists these in its Notes.
+- `shadergraph-build` currently targets URP **Unlit**, Opaque, single graph, no Sub Graphs or Keywords.
+- A visual comparison is required before trusting a generated graph. A compiling graph can still have silently dropped edges.
+
+See [docs/MIGRATION.md](docs/MIGRATION.md) for provenance and verification status.
