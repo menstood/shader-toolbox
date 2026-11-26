@@ -14,12 +14,43 @@ Generic Editor control belongs to Unity's own skills, not this repo: **`unity-cl
 
 ## 0. One-time setup
 
+Two separate installs:
+
+| What | Where | Once per |
+|---|---|---|
+| **Unity CLI** (`unity`) | the machine (on PATH) | machine |
+| **Pipeline package** (`com.unity.pipeline`, Unity 6.0+) | the Unity project (`Packages/manifest.json`) | project |
+
+The CLI alone can manage editors, projects and builds. It can only control a *running* Editor (`unity command ...`) when the project has the Pipeline package.
+
+**a) Install the CLI on the machine** (skip if `unity --version` works):
+
 ```bash
-unity upgrade                         # CLI 1.1+ (adds `unity skill`)
-unity skill install claude-code --skill unity-cli,unity-pipeline
-# in the Unity project:
-unity pipeline install                # or: unity pipeline upgrade
+# macOS / Linux
+curl -fsSL https://unity.com/install.sh | bash
 ```
+```powershell
+# Windows (PowerShell)
+irm https://unity.com/install.ps1 | iex
+```
+
+Open a new shell, then:
+
+```bash
+unity --version                       # need 1.1+ for `unity skill`
+unity upgrade                         # if older
+unity skill install claude-code --skill unity-cli,unity-pipeline
+```
+
+**b) Add the Pipeline package to each project.** Run this from the project folder with the project open in the Editor:
+
+```bash
+unity pipeline install                # adds com.unity.pipeline; or `unity pipeline upgrade` to update
+unity pipeline editors                # hasPipelinePackage=true, pipelineVersion, serverReachable=true
+unity status --until-ready
+```
+
+Without the CLI: **Window → Package Manager → + → Install package by name** → `com.unity.pipeline`.
 
 - `unity skill install claude-code` with no `--skill` installs ~30 skills from Unity-Technologies/skills. Pick only what you need.
 - `shader-graph-create-custom-node` (official) requires **Shader Graph ≥ 17.5**. It does not apply to 17.3 projects. On 17.5+, consider it for Custom Function nodes instead of the file-mode `<Name>_float` pattern.
