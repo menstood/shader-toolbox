@@ -120,7 +120,7 @@ The doc page column is the expected `<Node-Name>-Node.html` filename. If it 404s
 | `pow(1 - saturate(dot(N, V)), p)` | Fresnel Effect | `Fresnel-Effect-Node.html` |
 | `uv * _ST.xy + _ST.zw` | Tiling And Offset | `Tiling-And-Offset-Node.html` |
 | rotate UV around a center | Rotate | `Rotate-Node.html` |
-| hash/value/gradient noise functions | Simple Noise / Gradient Noise / Voronoi (check the output matches; otherwise Custom Function) | `Simple-Noise-Node.html` / `Gradient-Noise-Node.html` / `Voronoi-Node.html` |
+| hash/value/gradient noise functions | Simple Noise / Gradient Noise / Voronoi (check the output matches; otherwise Custom Function). Since SG 17.x these nodes have **Hash Type**: *Deterministic* = `Hash_Tchou_2_1` from core `Hashes.hlsl`, *LegacyMod* = the old `% 289` hash. Match the setting to the code; read the node's `.cs` in `Library/PackageCache/com.unity.shadergraph@*/Editor/Data/Nodes/Procedural/Noise/` for the exact math | `Simple-Noise-Node.html` / `Gradient-Noise-Node.html` / `Voronoi-Node.html` |
 | `Luminance(c)` / `dot(c, float3(0.2126729, 0.7151522, 0.0721750))` | **There is no Luminance node** (`Luminance-Node.html` 404s in 17.3). Use a Dot Product with a Vector 3 holding URP's weights, and reuse that one Vector 3 node everywhere. For a full desaturate, Saturation(0) also works. | `Dot-Product-Node.html` / `Saturation-Node.html` |
 | `t = saturate((x - a) / (b - a)); t*t*(3 - 2*t)` | Smoothstep (Edge1 = a, Edge2 = b, In = x). The hand-written form is the same math. | `Smoothstep-Node.html` |
 | `flag * (2*u - 1) + 1 - u`, with flag being 0 or 1 | Lerp(One Minus(u), u, flag). It gives the same values and reads better. | `Lerp-Node.html` |

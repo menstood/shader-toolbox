@@ -70,6 +70,8 @@ Write `Temp/sgbuild_compare.txt` (format in the script header: `original=`, `gra
 
 What to expect from a correct graph is a mean difference well under 1% and no pixel above 5%. Small leftovers concentrated in a highlight usually come from Shader Graph renormalizing interpolated normals per pixel. Large or uniform differences mean a real bug (see Gotchas).
 
+**Animated shaders** (`_Time` / Time node): the two shaders are rendered a moment apart, so moving patterns differ slightly (sparse full-intensity pixels on thresholds such as foam). Compare once with the motion inputs zeroed (e.g. `vector _WaveSpeed=0,0,0,0`); that run must be pixel-exact.
+
 ## 6. Assign to a material (if asked)
 
 Switching a material's shader keeps values for matching reference names. Set textures and values, `EditorUtility.SetDirty`, `AssetDatabase.SaveAssets`, then **read the values back from the `.mat` file**. Then capture (`unity command capture scene_view --output-path Temp/sg_material.png`) after framing with `SceneView.LookAt`. Script-driven values (head direction etc.) are a snapshot. Say that the original's per-frame setter script is needed for animation.

@@ -165,4 +165,8 @@ There are **no Shader Graph commands** in Pipeline 1.0.1 (`unity command --query
 | `GraphCheck.cs` on fixture | messages=0, nodes=13, edges=9 (9/9), nodesWithError=0 |
 | `CompareShaders.cs` on fixture (`_MainTex=rgba 0.8,0.6,0.4,0.5`) | meanDiff 0.00000, maxDiff 0 under all 5 lights |
 | `GraphCheck.cs` on FaceToonSG (290 nodes) | messages=0, edges=383, nodesWithError=0 |
+| **Water fixture** `examples/water` (HLSL written for the test) → teardown → `mermaid2sg.py` | 29 nodes (5 blocks), 27 edges, 8 properties; original compiles with 0 messages |
+| `GraphCheck.cs` on water | messages=0, edges=27 (27/27), nodesWithError=0, console 0 errors |
+| `CompareShaders.cs` water, animated | meanDiff 0.003–0.016; 26–134 foam-edge pixels differ (render time offset) |
+| `CompareShaders.cs` water, `_WaveSpeed=0` | meanDiff 0.00000, maxDiff 0 under all 5 lights |
 | `CompareShaders.cs` FaceToonSG vs original | **fails**: meanDiff ~0.18 with defaults, uniform across lights. The graph file was edited (2026-11-14) after its recorded ~0.1% pass (2026-11-03); not caused by the CLI/Pipeline change, which reproduces the fixture exactly. Open item. |
