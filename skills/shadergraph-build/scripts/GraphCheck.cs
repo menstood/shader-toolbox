@@ -40,6 +40,29 @@ foreach (var node in nodes)
     if ((bool)node.GetType().GetProperty("hasError", BF).GetValue(node)) { bad++; badNames.Append(" " + node.GetType().Name); }
 }
 sb.Append("loaded: nodes=" + n + " edges=" + edges.Count + " nodesWithError=" + bad + badNames + "\n");
+
+// Groups as Shader Graph loaded them: title and member count (nodes outside any group are listed as ungrouped).
+var groupsProp = gdT.GetProperty("groups", BF);
+if (groupsProp != null)
+{
+    var counts = new System.Collections.Generic.Dictionary<object, int>();
+    int ungrouped = 0;
+    foreach (var node in nodes)
+    {
+        var g = node.GetType().GetProperty("group", BF)?.GetValue(node);
+        if (g == null) { ungrouped++; continue; }
+        counts[g] = counts.TryGetValue(g, out var c) ? c + 1 : 1;
+    }
+    int gc = 0;
+    var gsb = new System.Text.StringBuilder();
+    foreach (var g in (System.Collections.IEnumerable)groupsProp.GetValue(graph))
+    {
+        gc++;
+        var title = g.GetType().GetProperty("title", BF)?.GetValue(g);
+        gsb.Append("  \"" + title + "\": " + (counts.TryGetValue(g, out var c) ? c : 0) + " nodes\n");
+    }
+    sb.Append("groups: " + gc + " (ungrouped nodes, incl. master stack blocks: " + ungrouped + ")\n").Append(gsb);
+}
 sb.Append("generated HLSL: " + genPath + " (" + code.Length + " chars)\n");
 
 var props = new System.Text.StringBuilder();

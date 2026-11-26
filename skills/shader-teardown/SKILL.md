@@ -96,6 +96,7 @@ Conventions, so diagrams look the same every time:
 - Master Stack blocks: `out_baseColor(["Base Color"])` (stadium shape).
 - Edges carry **port names from the docs**: `tex_albedo -->|"RGBA → A"| mul1`. Use `-->|"Out → B"|` style for every edge, so whoever builds the graph knows exactly which pin to connect.
 - Custom Function nodes: `cf_name{{"Custom Function: Name"}}` (hexagon).
+- **Groups, one per "How it works" step (required).** Inside `Fragment` (or `Vertex`), wrap each step's nodes in a nested subgraph with a numbered title that matches the step: `subgraph g_motion["1 · Wave motion"]` ... `end`. shadergraph-build turns each one into a titled Shader Graph group, laid out left to right in this order, so the built graph reads like the explanation. Property nodes stay in `Blackboard`; the builder places each in the group of the first node that uses it. Every node should be in a group. Keep a group to about 15 nodes or fewer, and split a bigger step into sub-steps (`3a`, `3b`).
 - Always quote labels. Unquoted `()`, `[]`, `:` and `→` break Mermaid parsing.
 - Color properties and RGBA outputs are Vector 4. Where the code uses `.rgb`/`.xyz`, mark the edge `(.xyz)` or add a Swizzle node.
 

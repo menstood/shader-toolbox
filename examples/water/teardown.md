@@ -15,22 +15,32 @@ flowchart LR
     prop_foamC[/"_FoamColor : Color"/]
   end
   subgraph Fragment
-    time["Time"]
-    flow["Multiply"]
-    negflow["Negate"]
-    uvA["Tiling And Offset"]
-    uvB["Tiling And Offset"]
-    scaleB["Multiply<br/>B: 1.7"]
-    noiseA["Gradient Noise<br/>Hash Type: Deterministic"]
-    noiseB["Gradient Noise<br/>Hash Type: Deterministic"]
-    sumN["Add"]
-    avgN["Multiply<br/>B: 0.5"]
-    water["Lerp"]
-    fres["Fresnel Effect"]
-    tint["Lerp"]
-    foamStep["Step"]
-    foamCol["Multiply"]
-    final["Add"]
+    subgraph g_motion["1 · Wave motion"]
+      time["Time"]
+      flow["Multiply"]
+      negflow["Negate"]
+      uvA["Tiling And Offset"]
+      uvB["Tiling And Offset"]
+    end
+    subgraph g_pattern["2 · Two noise layers → wave height"]
+      scaleB["Multiply<br/>B: 1.7"]
+      noiseA["Gradient Noise<br/>Hash Type: Deterministic"]
+      noiseB["Gradient Noise<br/>Hash Type: Deterministic"]
+      sumN["Add"]
+      avgN["Multiply<br/>B: 0.5"]
+    end
+    subgraph g_color["3 · Deep → shallow color"]
+      water["Lerp"]
+    end
+    subgraph g_fresnel["4 · Horizon tint (Fresnel)"]
+      fres["Fresnel Effect"]
+      tint["Lerp"]
+    end
+    subgraph g_foam["5 · Foam on crests"]
+      foamStep["Step"]
+      foamCol["Multiply"]
+      final["Add"]
+    end
   end
   subgraph MasterStack
     out_base(["Base Color"])

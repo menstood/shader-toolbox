@@ -170,4 +170,5 @@ There are **no Shader Graph commands** in Pipeline 1.0.1 (`unity command --query
 | `GraphCheck.cs` on water | messages=0, edges=27 (27/27), nodesWithError=0, console 0 errors |
 | `CompareShaders.cs` water, animated | meanDiff 0.003–0.016; 26–134 foam-edge pixels differ (render time offset) |
 | `CompareShaders.cs` water, `_WaveSpeed=0` | meanDiff 0.00000, maxDiff 0 under all 5 lights |
+| Water with 5 step **groups** | converter `5 groups`; GraphCheck groups 6/6/3/4/5 nodes (properties joined their first consumer's group), edges 27/27, pixel-exact with `_WaveSpeed=0`; opened in Shader Graph: five titled boxes left to right |
 | `CompareShaders.cs` FaceToonSG vs original | **fails**: meanDiff ~0.18 with defaults, uniform across lights. The graph file was edited (2026-11-14) after its recorded ~0.1% pass (2026-11-03); not caused by the CLI/Pipeline change, which reproduces the fixture exactly. Open item. |

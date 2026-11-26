@@ -64,6 +64,7 @@ Write `Temp/sgbuild_check.txt` containing `graph=Assets/.../Name.shadergraph`, t
 - `messages=0` and an empty console (`unity command console status`: `groundTruth.consoleErrors` = 0)
 - the loaded **edge count equals the converter's edge count** (Shader Graph drops edges it doesn't accept, silently)
 - `nodesWithError=0`
+- `groups:` count equals the teardown's step groups, and each group lists the expected node count. The converter prints `N groups`; a group with 0 nodes means a subgraph id or nesting mistake in the Mermaid
 - the property list shows the expected reference names, display names, and `[hidden]` flags
 
 ## 5. Compare with the original (when the HLSL shader is in the project)
@@ -120,6 +121,6 @@ End with a short report in the reply, not only files on disk:
 
 ## Limits
 
-- Target: URP **Unlit**, Opaque, one graph (no Sub Graphs, no Keywords yet). Node layout is automatic (columns by distance to the output), so it's readable but not pretty.
+- Target: URP **Unlit**, Opaque, one graph (no Sub Graphs, no Keywords yet). Node layout is automatic: one titled **group** per teardown step, laid out left to right toward the Master Stack, with columns by distance to the output inside each group. Without groups in the Mermaid, it falls back to one big column layout.
 - Custom Functions: File mode, float/float2/float3/float4 ports.
 - Properties: Texture2D, Color, Float (Range → slider), Vector2/3/4.

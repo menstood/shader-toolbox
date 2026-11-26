@@ -127,14 +127,34 @@ if not diagrams:
     raise SystemExit("no ```mermaid blocks found")
 
 DNODES, DEDGES = {}, []  # key = (diagram index, id)
+# Any subgraph other than these layout containers is a titled Shader Graph group:
+#   subgraph g_motion["1 · Motion"] ... end   (nested inside Fragment)
+RESERVED_SUBGRAPHS = {"blackboard", "fragment", "vertex", "masterstack", "in", "out"}
+GROUPS = []  # [((di, id), title)] in declaration order
+SUBGRAPH_RE = re.compile(r'^subgraph\s+(\w+)\s*(?:\[\s*"?(.*?)"?\s*\])?\s*$')
 for di, text in enumerate(diagrams):
+    stack = []
     for raw in text.splitlines():
         line = raw.strip()
-        if not line or line.startswith("%%") or line.startswith("flowchart") or line.startswith("subgraph") or line == "end":
+        if not line or line.startswith("%%") or line.startswith("flowchart"):
+            continue
+        if line.startswith("subgraph"):
+            m = SUBGRAPH_RE.match(line)
+            if m and m.group(1).lower() not in RESERVED_SUBGRAPHS:
+                gk = (di, m.group(1))
+                GROUPS.append((gk, m.group(2) or m.group(1)))
+                stack.append(gk)
+            else:
+                stack.append(None)
+            continue
+        if line == "end":
+            if stack:
+                stack.pop()
             continue
         m = NODE_RE.match(line)
         if m:
-            DNODES[(di, m.group(1))] = {"kind": SHAPE[m.group(2)], "label": m.group(3), "diagram": di, "id": m.group(1)}
+            DNODES[(di, m.group(1))] = {"kind": SHAPE[m.group(2)], "label": m.group(3), "diagram": di, "id": m.group(1),
+                                        "group": next((g for g in reversed(stack) if g), None)}
             continue
         m = EDGE_RE.match(line)
         if m:
@@ -546,16 +566,79 @@ def dist(n, seen=()):
 
 
 block_ids = {b["m_ObjectId"] for b in BLOCKS.values()}
-columns = defaultdict(list)
-for n in nodes:
-    if n["m_ObjectId"] in block_ids:
-        continue
-    columns[dist(n["m_ObjectId"])].append(n)
-for d, col in columns.items():
-    y = 0.0
-    for n in col:
-        n["m_DrawState"]["m_Position"].update({"x": -320.0 * d - 100.0, "y": y})
-        y += 60.0 + 26.0 * len(n.get("m_Slots", []))
+group_datas = []
+
+
+def node_height(n):
+    return 60.0 + 26.0 * len(n.get("m_Slots", []))
+
+
+if not GROUPS:
+    columns = defaultdict(list)
+    for n in nodes:
+        if n["m_ObjectId"] in block_ids:
+            continue
+        columns[dist(n["m_ObjectId"])].append(n)
+    for d, col in columns.items():
+        y = 0.0
+        for n in col:
+            n["m_DrawState"]["m_Position"].update({"x": -320.0 * d - 100.0, "y": y})
+            y += node_height(n)
+else:
+    # group membership: declared in Mermaid; property nodes join the group of their nearest consumer
+    group_order = {gk: i for i, (gk, _) in enumerate(GROUPS)}
+    node_group = {}
+    for key, d in DNODES.items():
+        if d.get("group") and key in GNODE and not GNODE[key].get("block"):
+            node_group[GNODE[key]["node"]["m_ObjectId"]] = d["group"]
+    for key, g in GNODE.items():
+        nid_ = g["node"]["m_ObjectId"]
+        if not g.get("prop") or nid_ in node_group:
+            continue
+        frontier, seen = [nid_], {nid_}
+        while frontier:
+            hits = sorted((node_group[s] for f in frontier for s in succ[f] if s in node_group), key=group_order.get)
+            if hits:
+                node_group[nid_] = hits[0]
+                break
+            frontier = [s for f in frontier for s in succ[f] if s not in seen]
+            seen.update(frontier)
+    members = defaultdict(list)
+    for n in nodes:
+        if n["m_ObjectId"] not in block_ids:
+            members[node_group.get(n["m_ObjectId"])].append(n)
+    # one block per group, left to right in declaration order; ungrouped nodes first; output at x≈0
+    sequence = ([None] if members.get(None) else []) + [gk for gk, _ in GROUPS if members.get(gk)]
+    COL_W, GAP = 300.0, 120.0
+    span = {}
+    for g in sequence:
+        ds = [dist(n["m_ObjectId"]) for n in members[g]]
+        span[g] = (max(ds), min(ds))
+    x = -100.0
+    block_x = {}
+    for g in reversed(sequence):
+        hi, lo = span[g]
+        x -= (hi - lo + 1) * COL_W + GAP
+        block_x[g] = x
+    titles = dict(GROUPS)
+    for g in sequence:
+        hi, _ = span[g]
+        cols = defaultdict(list)
+        for n in members[g]:
+            cols[hi - dist(n["m_ObjectId"])].append(n)
+        gid = ""
+        if g is not None:
+            gid = nid()
+            group_datas.append({"m_SGVersion": 0, "m_Type": T + "GroupData", "m_ObjectId": gid,
+                                "m_Title": titles[g], "m_Position": {"x": block_x[g] - 20.0, "y": -60.0}})
+        for c, col in cols.items():
+            y = 0.0
+            for n in col:
+                n["m_DrawState"]["m_Position"].update({"x": block_x[g] + c * COL_W, "y": y})
+                n["m_Group"] = {"m_Id": gid}
+                # property nodes are a single row; other nodes show a ~130 px preview when expanded
+                y += 50.0 if n["m_Type"] == T + "PropertyNode" else node_height(n) + 150.0
+    objects.extend(group_datas)
 
 # ---------------------------------------------------------------- target + graph
 sub = sample_obj("UnityEditor.Rendering.Universal.ShaderGraph.UniversalUnlitSubTarget")
@@ -574,7 +657,7 @@ graph.update({
     "m_Keywords": [], "m_Dropdowns": [],
     "m_CategoryData": [{"m_Id": cat["m_ObjectId"]}],
     "m_Nodes": [{"m_Id": n["m_ObjectId"]} for n in nodes],
-    "m_GroupDatas": [], "m_StickyNoteDatas": [],
+    "m_GroupDatas": [{"m_Id": g["m_ObjectId"]} for g in group_datas], "m_StickyNoteDatas": [],
     "m_Edges": edges,
     "m_VertexContext": {"m_Position": {"x": 0.0, "y": 0.0}, "m_Blocks": [{"m_Id": BLOCKS[d]["m_ObjectId"]} for d in
                         ("VertexDescription.Position", "VertexDescription.Normal", "VertexDescription.Tangent")]},
@@ -591,4 +674,4 @@ with open(args.out, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(o, indent=4))
         f.write("\n\n")
 print(f"wrote {args.out}: {len(diagrams)} diagram(s), {len(nodes)} nodes ({len(BLOCKS)} blocks), "
-      f"{len(edges)} edges, {len(properties)} properties, {len(REFS)} cross-diagram refs")
+      f"{len(edges)} edges, {len(properties)} properties, {len(REFS)} cross-diagram refs, {len(group_datas)} groups")
