@@ -18,6 +18,7 @@ Scripts are in `scripts/`:
 
 ## Before you start
 
+- **Run only on the user's yes.** Normally that's the question at the end of shader-teardown. If the user asks for a build directly and there's no teardown yet, run shader-teardown first and show it. The user should see the explanation and diagram before the graph is built.
 - **Ask before writing into the project.** Put everything in one new folder (e.g. `Assets/_ShaderGraphBuild/`). If the project isn't under version control, say so, and offer `git init` with a Unity `.gitignore` plus a baseline commit, so the work can be reverted.
 - Editor connection and generic command syntax come from the **official Unity CLI** and Unity's **`unity-pipeline` agent skill** (`unity skill install <client> --skill unity-pipeline`, CLI 1.1+). This skill does not maintain its own command reference.
 - Command lines below are **verified on CLI 1.1.0 + Pipeline 1.0.1** (see `docs/runbook.md` at the repo root). On another version, run `unity command <group>` to check names and flags before use. The scripts themselves only need a way to run an Editor C# file.
@@ -75,6 +76,16 @@ What to expect from a correct graph is a mean difference well under 1% and no pi
 ## 6. Assign to a material (if asked)
 
 Switching a material's shader keeps values for matching reference names. Set textures and values, `EditorUtility.SetDirty`, `AssetDatabase.SaveAssets`, then **read the values back from the `.mat` file**. Then capture (`unity command capture scene_view --output-path Temp/sg_material.png`) after framing with `SceneView.LookAt`. Script-driven values (head direction etc.) are a snapshot. Say that the original's per-frame setter script is needed for animation.
+
+## 7. Report to the user
+
+End with a short report in the reply, not only files on disk:
+
+- a table of each step and its result: catalog node count, converter nodes/edges/properties, GraphCheck (messages, loaded edges vs converter edges, nodes with errors), compare (mean/max difference per light, and a motion-zeroed run for animated shaders), and console errors;
+- the comparison sheet: open `Temp/sgbuild_compare.png` and describe what it shows. If the client can display images, show it;
+- the files written into the project and their paths;
+- what differs from the original and why: approximations, parts left out because of the limits, small expected differences;
+- what the user can try next in the graph to learn from it, e.g. "change `_FoamThreshold` and watch the Step node's preview".
 
 ## Gotchas (all hit in practice)
 

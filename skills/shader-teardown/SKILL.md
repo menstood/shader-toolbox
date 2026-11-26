@@ -1,6 +1,6 @@
 ---
 name: shader-teardown
-description: Break down HLSL / ShaderLab shader code into a Mermaid diagram of the equivalent Unity Shader Graph — Blackboard properties, nodes, port-to-port wiring, and Master Stack outputs — verified against the Shader Graph docs for the project's exact Shader Graph version. Use when asked to tear down, visualize, port, or rebuild a hand-written shader (.shader, .hlsl, .cginc, Custom Function code) as a Shader Graph.
+description: Break down HLSL / ShaderLab shader code into a step-by-step explanation and a Mermaid diagram of the equivalent Unity Shader Graph — Blackboard properties, nodes, port-to-port wiring, and Master Stack outputs — verified against the Shader Graph docs for the project's exact Shader Graph version, shown to the user for learning, then asks whether to build it with shadergraph-build. Use when asked to tear down, visualize, port, or rebuild a hand-written shader (.shader, .hlsl, .cginc, Custom Function code) as a Shader Graph.
 ---
 
 # Shader Teardown — HLSL → Shader Graph diagram
@@ -110,20 +110,41 @@ flowchart LR
 
 (Port names in this example are illustrative. Verify them against the pinned docs before using them in real output.)
 
-## 5. Output format
+## 5. Output: show it to the user (required)
 
-Return, in this order:
+The teardown is a **learning document for the user**. Its main deliverable is what you show **in your reply**. A file on disk or a pass/fail summary does **not** replace it. Always put the full teardown in the reply, even when you also write a file or another skill runs afterwards.
+
+Show, in this order:
 
 1. **Header:** Shader Graph version and where it came from (e.g. `17.3.0 from packages-lock.json`), the docs base URL, the target, the material type, and the Graph Settings that differ from defaults.
-2. **The Mermaid diagram.** If a single diagram would exceed roughly 40 nodes, split it into stages (inputs → lighting terms → composite → output). Pass values between diagrams with named boxes, `o_N[["N"]]` in an `Out` subgraph and `i_N[["N"]]` in the next diagram's `In` subgraph, using the same NAME on both sides.
-3. **Node table:** node ID | node name | settings | doc URL (verified).
-4. **Notes:** anything approximated, Custom Function bodies, keywords, things Shader Graph can't express (multi-pass, stencil, `GrabPass`, geometry/tessellation stages), and any HLSL that was intentionally dropped (e.g. fog/shadow boilerplate that the Lit target handles for you).
+2. **How it works:** a numbered, plain-language walkthrough of the effect, one step per stage (e.g. motion → pattern → base color → rim/fresnel → highlights → output). For each step say:
+   - what it computes and **why it looks the way it does** (e.g. "Fresnel is ~0 facing the camera and ~1 at grazing angles, so edges pick up the horizon color");
+   - which **HLSL lines** it comes from and which **nodes** replace them;
+   - the properties that control it and what changing them does visually.
 
-If the user asks, also write the diagram to a `.md` file next to the shader. Otherwise just return it.
+   Write for someone learning Shader Graph: explain the idea, not only the wiring. Name non-obvious tricks (counter-scrolling layers, smoothstep bands, SDF lookups, ramp textures).
+3. **The Mermaid diagram,** in a ```` ```mermaid ```` block in the reply. If a single diagram would exceed roughly 40 nodes, split it into stages (inputs → lighting terms → composite → output) and explain each stage before its diagram. Pass values between diagrams with named boxes, `o_N[["N"]]` in an `Out` subgraph and `i_N[["N"]]` in the next diagram's `In` subgraph, using the same NAME on both sides. Add one line explaining the edge labels (`output port → input port`, exact pin names).
+4. **Node table:** node ID | node name | used for | settings | doc URL (verified).
+5. **Notes:** anything approximated, Custom Function bodies, keywords, things Shader Graph can't express (multi-pass, stencil, `GrabPass`, geometry/tessellation stages), any HLSL that was intentionally dropped (e.g. fog/shadow boilerplate that the Lit target handles for you), and gotchas worth learning (e.g. a node setting that must match the code, such as a noise Hash Type).
+
+Mention that a terminal shows Mermaid as text, and offer to render it (an HTML page or any Mermaid viewer).
+
+Also write the teardown (header through Notes, same content) to `<ShaderName>.teardown.md` next to the shader, or to a path the user names. Ask first if that would write into a project the user hasn't okayed writing to. `shadergraph-build` reads this file.
+
+## 6. Ask before building
+
+After showing the teardown, **stop and ask the user** whether to build it into a real Shader Graph with the **shadergraph-build** skill. Don't build without a yes. Say briefly what that involves, so the user can decide:
+
+- it needs a running Unity Editor with `com.unity.pipeline`, the official Unity CLI, and Python 3;
+- it writes into the project: one folder with the `.shadergraph`, plus a `.hlsl` file if there are Custom Functions;
+- it verifies the graph: compile messages, edges that survived loading, and a pixel comparison with the original shader when the original is in the project;
+- current limits (URP Unlit, Opaque, fragment stage only, no Keywords or Sub Graphs). If the teardown uses anything outside these limits, say which parts would be left out.
+
+If the user says no, or only wanted to understand the shader, stop there. The teardown is complete on its own.
 
 ## Rules
 
 - **Version-matched docs only.** If the version is unknown, ask. If a docs page for that version can't be fetched, say so instead of falling back to another version's docs.
 - Boilerplate is not graph logic: space transforms the target does for you (`TransformObjectToHClip`), lighting loops a Lit target provides, fog and shadow-caster passes. Mention them in Notes; don't draw them.
 - Prefer the most direct node: `One Minus` over `Subtract(1, x)`, `Saturate` over `Clamp(0,1)`, `Fresnel Effect` when the code is a recognizable fresnel.
-- Read-only: this skill analyzes and diagrams. Don't create `.shadergraph` assets unless the user asks for that separately.
+- Analysis only: this skill explains and diagrams. It writes nothing except the `.teardown.md` file. It never creates `.shadergraph` assets. That's **shadergraph-build**, and only after the user says yes in step 6.
