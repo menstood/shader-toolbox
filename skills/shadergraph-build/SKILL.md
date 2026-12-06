@@ -89,7 +89,7 @@ A `WARNING properties not on shader` line means a preset names a property the gr
 Pick **2–3 presets** that show the design's range (e.g. Default / Calm / Stormy, from the brief's properties). Show the sheet to the user.
 
 **Refine loop:** the user says what to change.
-- A **tuning** change ("foam a bit smaller"): update the property default (or node setting) in the teardown's Mermaid, show only the changed step and diagram part, then re-convert, re-check and re-preview.
+- A **tuning** change ("foam a bit smaller"): update the property default (or node setting) in the teardown's Mermaid, show only the changed step and diagram part, then re-convert, re-check and re-preview. Re-render the teardown page with offline-artifact (`md2page.py <Name>.teardown.md --open`) so the open page matches.
 - A **look or intent** change ("add sparkles"): update the brief (shader-brainstorm §6), then teardown, then build again.
 
 Repeat until the user is happy.
