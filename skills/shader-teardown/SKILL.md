@@ -151,9 +151,17 @@ Show, in this order:
 4. **Node table:** node ID | node name | used for | settings | doc URL (verified).
 5. **Notes:** anything approximated, Custom Function bodies, keywords, things Shader Graph can't express (multi-pass, stencil, `GrabPass`, geometry/tessellation stages), any HLSL that was intentionally dropped (e.g. fog/shadow boilerplate that the Lit target handles for you), and gotchas worth learning (e.g. a node setting that must match the code, such as a noise Hash Type).
 
-Mention that a terminal shows Mermaid as text, and offer to render it (an HTML page or any Mermaid viewer).
+Also write the teardown (header through Notes, same content) to `<ShaderName>.teardown.md` next to the shader or brief, or to a path the user names. Start the file with a `#` title and the header paragraph, then use `## How it works`, `## Diagram`, `## Node table` and `## Notes` headings, so it renders cleanly as a page. When the input was a brief, also write `<Name>.names.json` (`{ "_Ref": "Display Name" }` from the brief's properties), so the built graph gets readable names without a `.shader`. Ask first if that would write into a project the user hasn't okayed writing to. `shadergraph-build` reads this file.
 
-Also write the teardown (header through Notes, same content) to `<ShaderName>.teardown.md` next to the shader or brief, or to a path the user names. When the input was a brief, also write `<Name>.names.json` (`{ "_Ref": "Display Name" }` from the brief's properties), so the built graph gets readable names without a `.shader`. Ask first if that would write into a project the user hasn't okayed writing to. `shadergraph-build` reads this file.
+### Open it as a page (required when the file was written)
+
+A terminal shows Mermaid as text, so draw it for the user. Right after writing `<ShaderName>.teardown.md`, use the **offline-artifact** skill to turn it into one self-contained HTML page and open it:
+
+```bash
+python <offline-artifact>/scripts/md2page.py <ShaderName>.teardown.md --open
+```
+
+This writes `<ShaderName>.teardown.html` next to the Markdown file and opens it in the default browser. The page draws every diagram, puts the first one in the first screen, and needs no network. Give the user the path the script printed. If the browser can't open (remote shell), give the path only. Re-run it whenever the teardown changes, for example after a tuning round in shadergraph-build.
 
 ## 6. Ask before building
 
@@ -171,4 +179,4 @@ If the user says no, or only wanted to understand the shader, stop there. The te
 - **Version-matched docs only.** If the version is unknown, ask. If a docs page for that version can't be fetched, say so instead of falling back to another version's docs.
 - Boilerplate is not graph logic: space transforms the target does for you (`TransformObjectToHClip`), lighting loops a Lit target provides, fog and shadow-caster passes. Mention them in Notes; don't draw them.
 - Prefer the most direct node: `One Minus` over `Subtract(1, x)`, `Saturate` over `Clamp(0,1)`, `Fresnel Effect` when the code is a recognizable fresnel.
-- Analysis only: this skill explains and diagrams. It writes nothing except the `.teardown.md` file (and `.names.json` for a brief). It never creates `.shadergraph` assets. That's **shadergraph-build**, and only after the user says yes in step 6.
+- Analysis only: this skill explains and diagrams. It writes nothing except the `.teardown.md` file, its offline `.teardown.html` page, and `.names.json` for a brief. It never creates `.shadergraph` assets. That's **shadergraph-build**, and only after the user says yes in step 6.

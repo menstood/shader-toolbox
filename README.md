@@ -13,6 +13,7 @@ flowchart LR
   idea(["Idea in conversation"]) --> brainstorm["1 · shader-brainstorm<br/>questions → approaches → effect brief"]
   brainstorm --> ask1{"Turn into<br/>node design?"}
   ask1 -->|yes| teardown
+  teardown -.->|opens| page[["offline-artifact<br/>teardown.html in browser"]]
   code(["Existing HLSL / ShaderLab"]) --> teardown["2 · shader-teardown<br/>brief or code → explained<br/>Mermaid design (verified nodes)"]
   teardown --> ask2{"Build it?"}
   ask2 -->|no| done(["Done: you have the explanation"])
@@ -30,7 +31,7 @@ flowchart LR
 | Stage | Decides | You get | Then asks |
 |---|---|---|---|
 | 1. brainstorm | **what** the effect is | an effect brief: layers, motion, properties, approach and why | "Turn into a node design?" |
-| 2. teardown | **how** to build it in nodes | how-it-works steps, Mermaid, node table, notes (nodes verified for your Shader Graph version) | "Build it?" |
+| 2. teardown | **how** to build it in nodes | how-it-works steps, Mermaid, node table, notes (nodes verified for your Shader Graph version), opened as an offline HTML page with the diagram drawn | "Build it?" |
 | 3. build | the real asset | `.shadergraph`, checks, pixel compare or preview sheet, report | refine or done |
 
 If you already have shader code, start at stage 2. Nothing is written into a Unity project until you say yes to building.
@@ -42,6 +43,7 @@ If you already have shader code, start at stage 2. Nothing is written into a Uni
 | [`shader-brainstorm`](skills/shader-brainstorm/SKILL.md) | **1. Idea → effect brief.** Conversation, 2–3 approaches, plain-language brief (no nodes, no code) | No |
 | [`shader-teardown`](skills/shader-teardown/SKILL.md) | **2. Brief or code → explained node design.** Every node and port checked against the docs for the project's exact Shader Graph version | No (optional, for package version lookup) |
 | [`shadergraph-build`](skills/shadergraph-build/SKILL.md) | **3. Design → `.shadergraph`, verified.** Compile and edge checks, then a pixel comparison with the original (from code) or a preview sheet with a refine loop (from a brief) | Yes |
+| [`offline-artifact`](skills/offline-artifact/SKILL.md) | **Helper, any stage.** Markdown with Mermaid → one self-contained HTML page (Mermaid vendored, no network), opened in the browser. Teardown uses it to show the diagram drawn. Generic: other agents and skills can use it too | No |
 
 Inside `shadergraph-build`:
 
@@ -57,6 +59,7 @@ Inside `shadergraph-build`:
 
 - Unity 6.x project with URP (existing work was done on Unity 6.3 / Shader Graph 17.3; confirm your project's versions)
 - Python 3 (standard library only)
+- A web browser, to view the offline pages (they need no network)
 - For `shadergraph-build`: the `com.unity.pipeline` package in the project, the official Unity CLI, and Unity's `unity-pipeline` agent skill:
 
 ```bash
