@@ -260,10 +260,20 @@ def apply_settings(g, parts, key):
                 for s, v in zip(sorted(inputs, key=lambda s: s["id"]), vals):
                     set_slot_value(s["json"], [v])
                 continue
-            fail(f"{key}: can't read setting '{part}' on {title}")
-            continue
+            # bare value for a dropdown without a label (e.g. Transformation Matrix "Projection", Matrix Split "Row")
+            unl = next((s for s in entry["settings"] if not s["label"].strip()
+                        and any(norm(x["value"]) == norm(part) for x in s["values"])), None)
+            if unl:
+                part = f"{unl['property']}: {part}"
+            else:
+                fail(f"{key}: can't read setting '{part}' on {title}")
+                continue
         k, v = (x.strip() for x in part.split(":", 1))
         nk = norm(k)
+        if title == "Transform" and nk in ("from", "to"):  # "From: World, To: Object" form
+            conv = node.setdefault("m_Conversion", {"from": 0, "to": 0})
+            conv[nk] = COORD[norm(v)]
+            continue
         slot = g["slots"].get(nk)
         if slot and slot["input"]:
             vals = parse_floats(v)
@@ -280,7 +290,7 @@ def apply_settings(g, parts, key):
             node["_maskInput"] = v
             node["convertedMask"] = ""
             continue
-        setting = next((s for s in entry["settings"] if norm(s["label"]) == nk), None)
+        setting = next((s for s in entry["settings"] if norm(s["label"]) == nk), None) or             next((s for s in entry["settings"] if not s["label"].strip() and norm(s["property"]) == nk), None)
         if setting:
             val = next((x for x in setting["values"] if norm(x["value"]) == norm(v)), None)
             if not val:
@@ -411,7 +421,10 @@ BLOCKS = {}
 def get_block(label, key):
     name = norm(label.split("=")[0])
     desc = {"basecolor": "SurfaceDescription.BaseColor", "alpha": "SurfaceDescription.Alpha",
-            "alphaclipthreshold": "SurfaceDescription.AlphaClipThreshold", "emission": "SurfaceDescription.Emission"}.get(name)
+            "alphaclipthreshold": "SurfaceDescription.AlphaClipThreshold", "emission": "SurfaceDescription.Emission",
+            # Vertex context blocks (object space)
+            "position": "VertexDescription.Position", "normal": "VertexDescription.Normal",
+            "tangent": "VertexDescription.Tangent"}.get(name)
     if not desc:
         fail(f"{key}: unknown Master Stack block '{label}'")
         return None
@@ -458,6 +471,8 @@ for key, d in DNODES.items():
 
 # standard Unlit vertex blocks + required fragment blocks
 for desc in ("VertexDescription.Position", "VertexDescription.Normal", "VertexDescription.Tangent"):
+    if desc in BLOCKS:  # already created because the diagram wires into it
+        continue
     node, slots = sample_bundle(T + "BlockNode", lambda o, _, d=desc: o.get("m_Name") == d)
     node["m_ObjectId"] = nid()
     node["m_Slots"] = []
