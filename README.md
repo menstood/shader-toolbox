@@ -2,6 +2,11 @@
 
 Agent skills that turn a shader idea or existing shader code into a verified Unity Shader Graph, and explain every step so you learn how it works.
 
+<p align="center">
+  <img src="docs/media/toonhalftone.gif" width="360" alt="A toon character with cel shading, halftone dots in the shadow and an ink outline; the light rotates and the shadow edge and dots follow it">
+</p>
+<p align="center"><sub>Example result: cel shading + halftone, designed from an effect brief and built as an editable Shader Graph with these skills (URP Unlit, custom main-light shading, separate inverted-hull outline).</sub></p>
+
 Generic Unity Editor access (connecting, running commands, console, screenshots) is **not** part of this repo. It comes from Unity's official CLI and the official `unity-pipeline` agent skill. Shader Toolbox only holds the shader-specific workflow.
 
 ## Pipeline
