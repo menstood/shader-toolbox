@@ -316,7 +316,7 @@ TEX_DEFAULT = {"white": 0, "black": 1, "grey": 2, "gray": 2, "bump": 3, "linearg
 
 def get_property(label, key):
     # "_Ref : Type", optional "= (1,2,3)" or "= 0.5", optional "range(min,max)" (Float slider),
-    # optional flags "hidden", "normal"
+    # optional flags "hidden", "global", "normal"
     m = re.match(r"(_\w+)\s*:\s*(\w+)(.*)$", label)
     if not m:
         fail(f"{key}: bad property label '{label}'")
@@ -327,14 +327,22 @@ def get_property(label, key):
     if ptype not in PROP_TYPES:
         fail(f"{key}: unsupported property type {ptype}")
         return None
+    hidden = re.search(r"\bhidden\b", rest) is not None
+    is_global = re.search(r"\bglobal\b", rest) is not None
+    if hidden and is_global:
+        fail(f"{key}: {ref} can't be both 'hidden' (stored per material) and 'global' (set by Shader.SetGlobal*)")
+        return None
     p = sample_obj(PROP_TYPES[ptype])
     src = SHADER_PROPS.get(ref, {})
     display = DISPLAY_NAMES.get(ref) or src.get("display") or ref.lstrip("_")
     p.update({"m_ObjectId": nid(), "m_Guid": {"m_GuidSerialized": str(uuid.uuid4())}, "m_Name": display,
               "m_RefNameGeneratedByDisplayName": display, "m_DefaultReferenceName": ref, "m_OverrideReferenceName": ref,
               # "hidden" = exposed but [HideInInspector]: the material still stores the value and
-              # scripts / MaterialPropertyBlocks can set it. Un-exposed properties can't be saved.
-              "m_GeneratePropertyBlock": True, "m_Hidden": "hidden" in rest})
+              # scripts / MaterialPropertyBlocks can set it.
+              # "global" = un-exposed and declared outside UnityPerMaterial, so Shader.SetGlobal* reaches it.
+              # An exposed property would be a per-material value that hides the global one.
+              "m_GeneratePropertyBlock": not is_global, "m_Hidden": hidden,
+              "overrideHLSLDeclaration": is_global, "hlslDeclarationOverride": 1 if is_global else 0})
     dm = re.search(r"=\s*\(([^)]*)\)|=\s*([-\d.eE]+)", rest)
     default = parse_floats(dm.group(1) or dm.group(2)) if dm else None
     sval = src.get("value", "")
@@ -416,10 +424,12 @@ def make_custom_function(name, key):
 
 
 BLOCKS = {}
+BLOCK_SLOTS = {}
 
 
 def get_block(label, key):
     name = norm(label.split("=")[0])
+    const = label.split("=", 1)[1].strip() if "=" in label else None
     desc = {"basecolor": "SurfaceDescription.BaseColor", "alpha": "SurfaceDescription.Alpha",
             "alphaclipthreshold": "SurfaceDescription.AlphaClipThreshold", "emission": "SurfaceDescription.Emission",
             # Vertex context blocks (object space)
@@ -439,6 +449,26 @@ def get_block(label, key):
         objects.append(node)
         nodes.append(node)
         BLOCKS[desc] = node
+        BLOCK_SLOTS[desc] = slots
+    if const is not None:
+        # "Alpha Clip Threshold = 0.2": the block's own input value, used when nothing is wired into it
+        vals = parse_floats(const)
+        ins = [s for s in BLOCK_SLOTS[desc] if "m_Value" in s]
+
+        def width(s):  # component count of the slot's value, None if it isn't a plain number or vector
+            v = s["m_Value"]
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                return 1
+            if isinstance(v, dict) and "e00" not in v:
+                return len([k for k in ("x", "y", "z", "w", "r", "g", "b", "a") if k in v]) or None
+            return None
+        # one number fills every component; otherwise the count must match the block exactly
+        fits = vals and ins and all(width(s) and len(vals) in (1, width(s)) for s in ins)
+        if not fits or not all(set_slot_value(s, vals) for s in ins):
+            n = max((width(s) or 1) for s in ins) if ins else 1
+            want = "one number" if n == 1 else f"one number or {n} values like ({', '.join(['0'] * n)})"
+            fail(f"{key}: can't set Master Stack block '{label}' to '{const}' (expected {want})")
+            return None
     return BLOCKS[desc]
 
 
@@ -660,7 +690,9 @@ sub = sample_obj("UnityEditor.Rendering.Universal.ShaderGraph.UniversalUnlitSubT
 sub["m_ObjectId"] = nid()
 tgt = sample_obj("UnityEditor.Rendering.Universal.ShaderGraph.UniversalTarget")
 tgt.update({"m_ObjectId": nid(), "m_ActiveSubTarget": {"m_Id": sub["m_ObjectId"]}, "m_SurfaceType": 0,
-            "m_RenderFace": {"Both": 0, "Back": 1, "Front": 2}[args.render_face], "m_AlphaClip": False})
+            "m_RenderFace": {"Both": 0, "Back": 1, "Front": 2}[args.render_face],
+            # Alpha clipping turns on when the diagram wires the Alpha Clip Threshold block
+            "m_AlphaClip": "SurfaceDescription.AlphaClipThreshold" in BLOCKS})
 cat = sample_obj(T + "CategoryData")
 cat.update({"m_ObjectId": nid(), "m_Name": "", "m_ChildObjectList": [{"m_Id": p["m_ObjectId"]} for p in properties.values()]})
 objects += [sub, tgt, cat]

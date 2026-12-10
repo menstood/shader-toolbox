@@ -65,13 +65,13 @@ Write `Temp/sgbuild_check.txt` containing `graph=Assets/.../Name.shadergraph`, t
 - the loaded **edge count equals the converter's edge count** (Shader Graph drops edges it doesn't accept, silently)
 - `nodesWithError=0`
 - `groups:` count equals the teardown's step groups, and each group lists the expected node count. The converter prints `N groups`; a group with 0 nodes means a subgraph id or nesting mistake in the Mermaid
-- the property list shows the expected reference names, display names, and `[hidden]` flags
+- the property list shows the expected reference names, display names, and `[hidden]` flags; `global` properties are un-exposed (not in the material Inspector), which is correct
 
 ## 5. Compare with the original (when the HLSL shader is in the project)
 
 Write `Temp/sgbuild_compare.txt` (format in the script header: `original=`, `graph=`, then `texture` / `float` / `color` / `vector` overrides), then run `CompareShaders.cs`. Use real textures where you have them, and solid-color masks to force specific branches (e.g. a refine mask with G = 0 so an SDF path runs everywhere). Read the sheet image.
 
-What to expect from a correct graph is a mean difference well under 1% and no pixel above 5%. Small leftovers concentrated in a highlight usually come from Shader Graph renormalizing interpolated normals per pixel. Large or uniform differences mean a real bug (see Gotchas).
+First check the last line of the report. `result: INCONCLUSIVE` means at least one light drew almost nothing (under 0.5% of the frame) in both renders, so a zero difference proves nothing: fix the setup and run again before judging. Otherwise, what to expect from a correct graph is a mean difference well under 1% and no pixel above 5%. Small leftovers concentrated in a highlight usually come from Shader Graph renormalizing interpolated normals per pixel. Large or uniform differences mean a real bug (see Gotchas).
 
 **Animated shaders** (`_Time` / Time node): the two shaders are rendered a moment apart, so moving patterns differ slightly (sparse full-intensity pixels on thresholds such as foam). Compare once with the motion inputs zeroed (e.g. `vector _WaveSpeed=0,0,0,0`); that run must be pixel-exact.
 
@@ -121,6 +121,6 @@ End with a short report in the reply, not only files on disk:
 
 ## Limits
 
-- Target: URP **Unlit**, Opaque, one graph (no Sub Graphs, no Keywords yet). Node layout is automatic: one titled **group** per teardown step, laid out left to right toward the Master Stack, with columns by distance to the output inside each group. Without groups in the Mermaid, it falls back to one big column layout.
+- Target: URP **Unlit**, Opaque surface; Alpha Clip turns on automatically when the diagram wires the `Alpha Clip Threshold` block; vertex stage (`Position` / `Normal` / `Tangent` blocks, object space) is supported; `--render-face Both` for two-sided. One graph (no Sub Graphs, no Keywords yet). Node layout is automatic: one titled **group** per teardown step, laid out left to right toward the Master Stack, with columns by distance to the output inside each group. Without groups in the Mermaid, it falls back to one big column layout.
 - Custom Functions: File mode, float/float2/float3/float4 ports.
 - Properties: Texture2D, Color, Float (Range → slider), Vector2/3/4.

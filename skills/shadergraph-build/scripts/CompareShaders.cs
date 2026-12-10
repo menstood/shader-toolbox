@@ -104,6 +104,7 @@ var lights = new (string name, UnityEngine.Vector3 euler)[] {
     ("front", new UnityEngine.Vector3(20, 180, 0)), ("left", new UnityEngine.Vector3(15, 100, 0)),
     ("right", new UnityEngine.Vector3(15, 260, 0)), ("back", new UnityEngine.Vector3(25, 10, 0)), ("top", new UnityEngine.Vector3(75, 150, 0)) };
 var report = new System.Text.StringBuilder();
+int empty = 0, minCover = W * H / 200; // under 0.5% of the frame is too little to judge
 var sheet = new UnityEngine.Texture2D(W * 3, H * lights.Length, UnityEngine.TextureFormat.RGBA32, false); temp.Add(sheet);
 for (int li = 0; li < lights.Length; li++)
 {
@@ -119,9 +120,17 @@ for (int li = 0; li < lights.Length; li++)
         sheet.SetPixel(x, row + y, a[i].gamma); sheet.SetPixel(W + x, row + y, b[i].gamma);
         sheet.SetPixel(2 * W + x, row + y, new UnityEngine.Color(d * 10, d * 10, d * 10, 1));
     }
-    report.AppendFormat("{0,-6} pixels={1} meanBright={2:F3} meanDiff={3:F5} maxDiff={4:F4} >1%={5} >5%={6}\n",
-        lights[li].name, cover, bright / UnityEngine.Mathf.Max(1, cover), sum / UnityEngine.Mathf.Max(1, cover), max, over1, over5);
+    // Pixels where both renders are pure black count as background, so two empty (or all-black) renders
+    // would report meanDiff 0 / maxDiff 0. Flag that instead of letting it read as a match.
+    bool tooLittle = cover < minCover;
+    if (tooLittle) empty++;
+    report.AppendFormat("{0,-6} pixels={1} meanBright={2:F3} meanDiff={3:F5} maxDiff={4:F4} >1%={5} >5%={6}{7}\n",
+        lights[li].name, cover, bright / UnityEngine.Mathf.Max(1, cover), sum / UnityEngine.Mathf.Max(1, cover), max, over1, over5,
+        tooLittle ? " INCONCLUSIVE (almost nothing drawn)" : "");
 }
+report.Append(empty > 0
+    ? $"result: INCONCLUSIVE. {empty} of {lights.Length} lights drew under {minCover} non-black pixels in both renders, so a zero difference proves nothing. Check the mesh, camera framing and that the shaders draw at all (a black-on-black result counts as empty).\n"
+    : "result: compared. Judge meanDiff / maxDiff against the thresholds in SKILL.md.\n");
 sheet.Apply();
 System.IO.File.WriteAllBytes("Temp/sgbuild_compare.png", sheet.EncodeToPNG());
 report.Append("sheet: Temp/sgbuild_compare.png (columns: original | graph | difference x10)\n");
