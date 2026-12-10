@@ -87,12 +87,14 @@ unity setup <client> --dry-run   # preview the commands first
 
 ```bash
 # example: Claude Code
-cp -r <toolbox>/skills/shader-teardown <toolbox>/skills/shader-brainstorm <toolbox>/skills/shadergraph-build ~/.claude/skills/
+cp -r <toolbox>/skills/shader-teardown <toolbox>/skills/shader-brainstorm <toolbox>/skills/shadergraph-build <toolbox>/skills/offline-artifact ~/.claude/skills/
 ```
 ```powershell
 # example: Codex on Windows
-Copy-Item -Recurse <toolbox>\skills\shader-teardown, <toolbox>\skills\shader-brainstorm, <toolbox>\skills\shadergraph-build $HOME\.agents\skills\
+Copy-Item -Recurse <toolbox>\skills\shader-teardown, <toolbox>\skills\shader-brainstorm, <toolbox>\skills\shadergraph-build, <toolbox>\skills\offline-artifact $HOME\.agents\skills\
 ```
+
+`offline-artifact` is required: shader-teardown uses it to render and open its page. Copy the whole folder, including `vendor/` (the Mermaid renderer the pages embed).
 
 For agents without a skills folder, point the agent at `skills/<name>/SKILL.md` and this runbook.
 

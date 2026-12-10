@@ -186,7 +186,10 @@ def parse(md):
                 i += 1
             out.append(f"<blockquote><p>{inline(' '.join(quote))}</p></blockquote>")
             continue
-        para = []
+        # paragraph; always take the current line, so a line no other handler accepted
+        # (e.g. "| text" with no table separator under it) can't stall the parser
+        para = [s]
+        i += 1
         while i < len(lines) and lines[i].strip() and not LIST_RE.match(lines[i]) \
                 and not re.match(r"^(#{1,6}\s|```|~~~|>|\|)", lines[i].strip()):
             para.append(lines[i].strip())
