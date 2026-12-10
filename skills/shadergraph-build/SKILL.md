@@ -121,6 +121,6 @@ End with a short report in the reply, not only files on disk:
 
 ## Limits
 
-- Target: URP **Unlit**, Opaque, one graph (no Sub Graphs, no Keywords yet). Node layout is automatic: one titled **group** per teardown step, laid out left to right toward the Master Stack, with columns by distance to the output inside each group. Without groups in the Mermaid, it falls back to one big column layout.
+- Target: URP **Unlit**, Opaque surface; Alpha Clip turns on automatically when the diagram wires the `Alpha Clip Threshold` block; vertex stage (`Position` / `Normal` / `Tangent` blocks, object space) is supported; `--render-face Both` for two-sided. One graph (no Sub Graphs, no Keywords yet). Node layout is automatic: one titled **group** per teardown step, laid out left to right toward the Master Stack, with columns by distance to the output inside each group. Without groups in the Mermaid, it falls back to one big column layout.
 - Custom Functions: File mode, float/float2/float3/float4 ports.
 - Properties: Texture2D, Color, Float (Range → slider), Vector2/3/4.

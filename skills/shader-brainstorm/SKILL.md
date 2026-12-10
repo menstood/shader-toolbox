@@ -52,7 +52,7 @@ Then **ask**: "Turn this into a Shader Graph design with shader-teardown?" On ye
 
 ## 5. Builder limits (state them when proposing)
 
-shadergraph-build currently builds: URP **Unlit**, **Opaque**, fragment stage only, one graph, no Keywords or Sub Graphs, and Custom Functions in File mode. Effects needing vertex displacement, transparency, scene depth or color, Lit lighting, or keywords can still be brainstormed and torn down. Those parts get exact hand-wiring steps, or a simplified version that fits. Ask the user which they prefer.
+shadergraph-build currently builds: URP **Unlit**, **Opaque** or **alpha-clipped (cutout)**, fragment stage plus vertex Position/Normal/Tangent (object space), front/back/two-sided, one graph, no Keywords or Sub Graphs, and Custom Functions in File mode. Effects needing soft transparency, scene depth or color, Lit lighting, or keywords can still be brainstormed and torn down. Those parts get exact hand-wiring steps, or a simplified version that fits. Ask the user which they prefer.
 
 ## 6. Refining after a build
 

@@ -454,8 +454,20 @@ def get_block(label, key):
         # "Alpha Clip Threshold = 0.2": the block's own input value, used when nothing is wired into it
         vals = parse_floats(const)
         ins = [s for s in BLOCK_SLOTS[desc] if "m_Value" in s]
-        if vals is None or not ins or not all(set_slot_value(s, vals) for s in ins):
-            fail(f"{key}: can't set Master Stack block '{label}' to '{const}' (expected a number or a (x,y,z) vector)")
+
+        def width(s):  # component count of the slot's value, None if it isn't a plain number or vector
+            v = s["m_Value"]
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                return 1
+            if isinstance(v, dict) and "e00" not in v:
+                return len([k for k in ("x", "y", "z", "w", "r", "g", "b", "a") if k in v]) or None
+            return None
+        # one number fills every component; otherwise the count must match the block exactly
+        fits = vals and ins and all(width(s) and len(vals) in (1, width(s)) for s in ins)
+        if not fits or not all(set_slot_value(s, vals) for s in ins):
+            n = max((width(s) or 1) for s in ins) if ins else 1
+            want = "one number" if n == 1 else f"one number or {n} values like ({', '.join(['0'] * n)})"
+            fail(f"{key}: can't set Master Stack block '{label}' to '{const}' (expected {want})")
             return None
     return BLOCKS[desc]
 
@@ -678,7 +690,9 @@ sub = sample_obj("UnityEditor.Rendering.Universal.ShaderGraph.UniversalUnlitSubT
 sub["m_ObjectId"] = nid()
 tgt = sample_obj("UnityEditor.Rendering.Universal.ShaderGraph.UniversalTarget")
 tgt.update({"m_ObjectId": nid(), "m_ActiveSubTarget": {"m_Id": sub["m_ObjectId"]}, "m_SurfaceType": 0,
-            "m_RenderFace": {"Both": 0, "Back": 1, "Front": 2}[args.render_face], "m_AlphaClip": False})
+            "m_RenderFace": {"Both": 0, "Back": 1, "Front": 2}[args.render_face],
+            # Alpha clipping turns on when the diagram wires the Alpha Clip Threshold block
+            "m_AlphaClip": "SurfaceDescription.AlphaClipThreshold" in BLOCKS})
 cat = sample_obj(T + "CategoryData")
 cat.update({"m_ObjectId": nid(), "m_Name": "", "m_ChildObjectList": [{"m_Id": p["m_ObjectId"]} for p in properties.values()]})
 objects += [sub, tgt, cat]
